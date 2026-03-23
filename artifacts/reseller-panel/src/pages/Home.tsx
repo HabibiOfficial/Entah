@@ -1,6 +1,7 @@
 import { useListPackages } from "@workspace/api-client-react";
 import { PageTransition } from "@/components/ui/PageTransition";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
+import { PaymentInfo } from "@/components/ui/PaymentInfo";
 import { formatRupiah, cn } from "@/lib/utils";
 import { Link, useLocation } from "wouter";
 import {

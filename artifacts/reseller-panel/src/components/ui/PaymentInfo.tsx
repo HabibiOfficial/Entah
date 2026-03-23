@@ -4,6 +4,14 @@ import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 
 const API_BASE = import.meta.env.BASE_URL.replace(/\/$/, "") + "/api";
+const BASE_URL = import.meta.env.BASE_URL;
+
+function resolveAssetUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  if (url.startsWith("http://") || url.startsWith("https://")) return url;
+  const clean = url.replace(/^\//, "");
+  return BASE_URL.replace(/\/$/, "") + "/" + clean;
+}
 
 export interface PaymentMethod {
   id: number; type: string; name: string; accountInfo: string;
@@ -89,11 +97,11 @@ export function PaymentInfo({ orderId, className }: Props) {
               {m.instructions && (
                 <p className="text-xs text-zinc-400 mt-3 border-t border-white/5 pt-3">{m.instructions}</p>
               )}
-              {m.qrisImageUrl && (
+              {m.qrisImageUrl && resolveAssetUrl(m.qrisImageUrl) && (
                 <div className="mt-3 border-t border-white/5 pt-3">
                   <p className="text-xs text-zinc-400 mb-2">Scan QRIS di bawah:</p>
                   <img
-                    src={m.qrisImageUrl}
+                    src={resolveAssetUrl(m.qrisImageUrl)!}
                     alt="QRIS Code"
                     className="max-w-[200px] rounded-xl border border-white/10 mx-auto block"
                     onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}

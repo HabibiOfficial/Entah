@@ -1,4 +1,4 @@
-import { useListPackages } from "@workspace/api-client-react";
+import { useListPackages, type Package } from "@workspace/api-client-react";
 import { PageTransition } from "@/components/ui/PageTransition";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { PaymentInfo } from "@/components/ui/PaymentInfo";
@@ -68,7 +68,7 @@ export function Home() {
   useEffect(() => {
     fetch(`${API_BASE}/site-settings`)
       .then((r) => r.ok ? r.json() : {})
-      .then((s) => { if (s.whatsapp_number) setWaNumber(s.whatsapp_number); })
+      .then((s: Record<string, string>) => { if (s.whatsapp_number) setWaNumber(s.whatsapp_number); })
       .catch(() => {});
   }, []);
 

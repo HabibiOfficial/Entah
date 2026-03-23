@@ -60,6 +60,34 @@ export async function listAllEggs() {
   return eggs;
 }
 
+/** Find which nest an egg belongs to, then fetch full egg data with variables */
+async function getEggWithVariables(eggId: number) {
+  const nests = await listNests();
+  for (const nest of nests) {
+    const nestId = nest.attributes.id;
+    try {
+      const data = await pterodactylRequest(`/nests/${nestId}/eggs/${eggId}?include=variables`);
+      if (data?.attributes) {
+        return { egg: data.attributes, nestId };
+      }
+    } catch {
+      // Egg not in this nest, try next
+    }
+  }
+  throw new Error(`Egg dengan ID ${eggId} tidak ditemukan di panel Pterodactyl`);
+}
+
+/** Get the first available (unassigned) allocation from a node */
+async function getNodeAllocation(nodeId: number): Promise<number> {
+  const data = await pterodactylRequest(`/nodes/${nodeId}/allocations`);
+  const allocations = data.data || [];
+  const free = allocations.find((a: any) => !a.attributes.assigned);
+  if (!free) {
+    throw new Error(`Tidak ada alokasi port tersedia di node ${nodeId}. Tambahkan allocation di panel Pterodactyl.`);
+  }
+  return free.attributes.id;
+}
+
 export async function listUsers() {
   const data = await pterodactylRequest("/users");
   return data.data || [];
@@ -105,50 +133,47 @@ export async function createServer(params: {
   const disk = params.diskMb;
   const cpu = params.cpuPercent;
 
-  const egg = await pterodactylRequest(`/eggs/${params.eggId}?include=variables`);
-  const dockerImage = egg.attributes.docker_image;
-  const startup = egg.attributes.startup;
+  // Fetch egg via correct nested endpoint: /nests/{nestId}/eggs/{eggId}
+  const { egg } = await getEggWithVariables(params.eggId);
+
+  const dockerImage = egg.docker_image;
+  const startup = egg.startup;
 
   const envVariables: Record<string, string> = {};
-  for (const v of egg.attributes.relationships?.variables?.data || []) {
-    envVariables[v.attributes.env_variable] = v.attributes.default_value;
+  for (const v of egg.relationships?.variables?.data || []) {
+    envVariables[v.attributes.env_variable] = v.attributes.default_value ?? "";
   }
+
+  // Get a free allocation from the node
+  const allocationId = await getNodeAllocation(params.nodeId);
+
+  const serverPayload: Record<string, any> = {
+    name: params.name,
+    user: params.userId,
+    egg: params.eggId,
+    docker_image: dockerImage,
+    startup,
+    environment: envVariables,
+    limits: {
+      memory,
+      swap: 0,
+      disk,
+      io: 500,
+      cpu,
+    },
+    feature_limits: {
+      databases: 1,
+      allocations: 1,
+      backups: 1,
+    },
+    allocation: {
+      default: allocationId,
+    },
+  };
 
   const data = await pterodactylRequest("/servers", {
     method: "POST",
-    body: JSON.stringify({
-      name: params.name,
-      user: params.userId,
-      egg: params.eggId,
-      docker_image: dockerImage,
-      startup,
-      environment: envVariables,
-      limits: {
-        memory,
-        swap: 0,
-        disk,
-        io: 500,
-        cpu,
-      },
-      feature_limits: {
-        databases: 1,
-        allocations: 1,
-        backups: 1,
-      },
-      allocation: {
-        default: null,
-      },
-      deploy: {
-        locations: [params.nodeId ? undefined : 1].filter(Boolean),
-        dedicated_ip: false,
-        port_range: [],
-      },
-      ...(params.nodeId
-        ? {
-            node_id: params.nodeId,
-          }
-        : {}),
-    }),
+    body: JSON.stringify(serverPayload),
   });
 
   return data?.attributes;

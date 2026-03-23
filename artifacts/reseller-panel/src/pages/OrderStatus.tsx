@@ -18,8 +18,9 @@ export function OrderStatus() {
   const [showPassword, setShowPassword] = useState(false);
   const { toast } = useToast();
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: order, isLoading, isError } = useGetOrder(orderIdParam, {
-    query: { enabled: orderIdParam > 0, retry: false }
+    query: { enabled: orderIdParam > 0, retry: false } as any
   });
 
   const handleSearch = (e: React.FormEvent) => {
@@ -37,7 +38,8 @@ export function OrderStatus() {
     });
   };
 
-  const statusConfig = {
+  type StatusKey = "pending" | "approved" | "rejected";
+  const statusConfig: Record<StatusKey, { icon: React.ComponentType<{ className?: string }>; color: string; bg: string; border: string; label: string; description: string }> = {
     pending: {
       icon: Clock,
       color: "text-yellow-400",
@@ -63,6 +65,7 @@ export function OrderStatus() {
       description: "Mohon maaf, pesanan Anda tidak dapat diproses saat ini."
     }
   };
+  const orderStatus = (order?.status as StatusKey) ?? "pending";
 
   return (
     <PageTransition className="pt-24 pb-20 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 min-h-[80vh]">
@@ -113,17 +116,17 @@ export function OrderStatus() {
               </button>
 
               {/* Status Header */}
-              <div className={cn("p-8 md:p-12 text-center relative overflow-hidden", statusConfig[order.status].bg)}>
+              <div className={cn("p-8 md:p-12 text-center relative overflow-hidden", statusConfig[orderStatus].bg)}>
                 <div className="relative z-10">
                   {(() => {
-                    const StatusIcon = statusConfig[order.status].icon;
-                    return <StatusIcon className={cn("w-20 h-20 mx-auto mb-6 drop-shadow-xl", statusConfig[order.status].color)} />;
+                    const StatusIcon = statusConfig[orderStatus].icon;
+                    return <StatusIcon className={cn("w-20 h-20 mx-auto mb-6 drop-shadow-xl", statusConfig[orderStatus].color)} />;
                   })()}
-                  <h2 className={cn("text-3xl font-display font-bold mb-3", statusConfig[order.status].color)}>
-                    {statusConfig[order.status].label}
+                  <h2 className={cn("text-3xl font-display font-bold mb-3", statusConfig[orderStatus].color)}>
+                    {statusConfig[orderStatus].label}
                   </h2>
                   <p className="text-zinc-300 max-w-lg mx-auto">
-                    {statusConfig[order.status].description}
+                    {statusConfig[orderStatus].description}
                   </p>
                 </div>
               </div>

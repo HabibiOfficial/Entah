@@ -1,4 +1,4 @@
-import { useListPackages, type Package } from "@workspace/api-client-react";
+import { useListPackages, type Package as PkgType } from "@workspace/api-client-react";
 import { PageTransition } from "@/components/ui/PageTransition";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { PaymentInfo } from "@/components/ui/PaymentInfo";
@@ -166,7 +166,7 @@ export function Home() {
             </div>
           ) : (
             <motion.div variants={stagger} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {packages.map((pkg) => (
+              {packages.map((pkg: PkgType) => (
                 <motion.div key={pkg.id} variants={fadeUp}>
                   <div className={cn(
                     "relative h-full flex flex-col rounded-2xl border transition-all duration-300 hover:-translate-y-1 group overflow-hidden",

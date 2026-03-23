@@ -32,20 +32,21 @@ export function Order() {
   const { toast } = useToast();
   const [successOrder, setSuccessOrder] = useState<SuccessOrder | null>(null);
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: pkg, isLoading: isLoadingPkg } = useGetPackage(packageId, {
-    query: { enabled: packageId > 0 }
+    query: { enabled: packageId > 0 } as any
   });
 
   const { mutate: createOrder, isPending } = useCreateOrder({
     mutation: {
-      onSuccess: (data) => {
+      onSuccess: (data: { id: number; status: string }) => {
         setSuccessOrder({ id: data.id, status: data.status });
         window.scrollTo({ top: 0, behavior: "smooth" });
       },
-      onError: (error) => {
+      onError: (error: unknown) => {
         toast({
           title: "Gagal membuat pesanan",
-          description: (error as any)?.error || "Terjadi kesalahan yang tidak terduga.",
+          description: (error as Record<string, string>)?.error || "Terjadi kesalahan yang tidak terduga.",
           variant: "destructive"
         });
       }

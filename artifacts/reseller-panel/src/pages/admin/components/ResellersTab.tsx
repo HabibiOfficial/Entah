@@ -15,19 +15,10 @@ interface Reseller {
 }
 
 const API_BASE = import.meta.env.BASE_URL.replace(/\/$/, "") + "/api";
-const ADMIN_HEADER = { "Content-Type": "application/json" };
 
-async function apiRequest(path: string, options: RequestInit = {}) {
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers: { ...ADMIN_HEADER, ...options.headers },
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((data as any).error || "Request gagal");
-  return data;
-}
+interface ResellersTabProps { token: string; adminId: number }
 
-export function ResellersTab() {
+export function ResellersTab({ token }: ResellersTabProps) {
   const [resellers, setResellers] = useState<Reseller[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -35,6 +26,18 @@ export function ResellersTab() {
   const [form, setForm] = useState({ username: "", password: "", name: "", whatsapp: "" });
   const [isSaving, setIsSaving] = useState(false);
   const { toast } = useToast();
+
+  const authHeaders = { "Content-Type": "application/json", Authorization: `Bearer ${token}` };
+
+  async function apiRequest(path: string, options: RequestInit = {}) {
+    const res = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers: { ...authHeaders, ...options.headers },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error((data as any).error || "Request gagal");
+    return data;
+  }
 
   const loadResellers = async () => {
     setIsLoading(true);
@@ -103,7 +106,6 @@ export function ResellersTab() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-xl font-bold text-white">Manajemen Reseller</h2>
@@ -118,7 +120,6 @@ export function ResellersTab() {
         </button>
       </div>
 
-      {/* Add Form */}
       {showForm && (
         <form onSubmit={handleCreate} className="glass-panel p-6 rounded-2xl border border-primary/20 space-y-4">
           <h3 className="font-bold text-white">Buat Akun Reseller Baru</h3>
@@ -185,7 +186,6 @@ export function ResellersTab() {
         </form>
       )}
 
-      {/* Table */}
       <div className="glass-panel rounded-2xl overflow-hidden border border-white/10">
         {isLoading ? (
           <div className="flex items-center justify-center py-16 text-muted-foreground">Memuat data...</div>

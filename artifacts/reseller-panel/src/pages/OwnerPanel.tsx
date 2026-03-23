@@ -1,0 +1,738 @@
+import { useState, useEffect, useCallback } from "react";
+import { PageTransition } from "@/components/ui/PageTransition";
+import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
+import { useToast } from "@/hooks/use-toast";
+import { useLocation } from "wouter";
+import {
+  Crown, LogOut, LayoutDashboard, Users, UsersRound, ShoppingBag,
+  Plus, Trash2, ToggleLeft, ToggleRight, X, Eye, EyeOff, RefreshCw,
+  Lock, ArrowRight, ChevronDown, ChevronRight, Server, CheckCircle,
+  Clock, XCircle, Shield
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { format } from "date-fns";
+import { id } from "date-fns/locale";
+
+const API_BASE = import.meta.env.BASE_URL.replace(/\/$/, "") + "/api";
+const PANEL_URL = "https://panel-private.habibimarket.dpdns.org";
+
+// ── Types ──────────────────────────────────────────────────────────────────────
+
+interface AdminRow {
+  id: number; username: string; name: string;
+  whatsapp: string | null; isActive: boolean;
+  createdAt: string; resellerCount: number;
+}
+interface ResellerRow {
+  id: number; adminId: number | null; adminName: string | null; adminUsername: string | null;
+  username: string; name: string; whatsapp: string | null; isActive: boolean; createdAt: string;
+}
+interface OrderRow {
+  id: number; resellerId: number | null; resellerName: string | null; resellerUsername: string | null;
+  adminId: number | null; adminName: string | null;
+  packageId: number; packageName: string;
+  customerName: string; customerEmail: string; customerWhatsapp: string | null;
+  serverName: string; status: string;
+  pterodactylServerId: number | null; pterodactylServerUuid: string | null;
+  pterodactylUserPassword: string | null; notes: string | null; createdAt: string;
+}
+interface OwnerStats {
+  totalAdmins: number; activeAdmins: number;
+  totalResellers: number; activeResellers: number;
+  totalOrders: number; approvedOrders: number; pendingOrders: number;
+}
+
+// ── API helper ─────────────────────────────────────────────────────────────────
+
+function makeApi(token: string) {
+  return async function api(path: string, options: RequestInit = {}) {
+    const res = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, ...options.headers },
+    });
+    if (res.status === 204) return null;
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error((data as any).error || "Request gagal");
+    return data;
+  };
+}
+
+// ── Login ─────────────────────────────────────────────────────────────────────
+
+function OwnerLogin({ onLogin }: { onLogin: (token: string) => void }) {
+  const [password, setPassword] = useState("");
+  const [showPass, setShowPass] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const { toast } = useToast();
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/owner-auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Login gagal");
+      sessionStorage.setItem("owner_token", data.token);
+      onLogin(data.token);
+    } catch (err: any) {
+      toast({ title: "Akses ditolak", description: err.message, variant: "destructive" });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <PageTransition className="min-h-[80vh] flex items-center justify-center p-4">
+      <div className="w-full max-w-md glass-panel p-8 rounded-3xl border border-amber-400/20 relative overflow-hidden">
+        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-amber-400 to-yellow-500" />
+        <div className="w-16 h-16 bg-amber-400/10 rounded-2xl flex items-center justify-center mb-6 mx-auto border border-amber-400/20">
+          <Crown className="w-8 h-8 text-amber-400" />
+        </div>
+        <h1 className="text-2xl font-display font-bold text-white text-center mb-1">Area Owner</h1>
+        <p className="text-muted-foreground text-center mb-8 text-sm">Masuk dengan password owner.</p>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="block text-sm text-zinc-400 mb-1.5">Password Owner</label>
+            <div className="relative">
+              <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
+              <input
+                type={showPass ? "text" : "password"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Password owner"
+                required
+                className="w-full pl-10 pr-10 py-3 bg-black/40 border border-white/10 rounded-xl text-white placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-amber-400/40 focus:border-amber-400 transition-all"
+              />
+              <button type="button" onClick={() => setShowPass(!showPass)} className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-white">
+                {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
+          <button
+            type="submit"
+            disabled={isLoading}
+            className="w-full py-4 bg-amber-400 hover:bg-amber-400/90 disabled:opacity-60 text-black font-bold rounded-xl flex items-center justify-center gap-2 transition-colors shadow-lg shadow-amber-400/20"
+          >
+            {isLoading ? <span className="w-5 h-5 border-2 border-black/30 border-t-black rounded-full animate-spin" /> : <><ArrowRight className="w-5 h-5" /> Masuk</>}
+          </button>
+        </form>
+      </div>
+    </PageTransition>
+  );
+}
+
+// ── Stats Tab ─────────────────────────────────────────────────────────────────
+
+function StatsSection({ token }: { token: string }) {
+  const [stats, setStats] = useState<OwnerStats | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const api = makeApi(token);
+
+  const load = useCallback(async () => {
+    setIsLoading(true);
+    try { setStats(await api("/owner/stats")); }
+    finally { setIsLoading(false); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  if (isLoading) return <LoadingSpinner size="lg" className="py-16" />;
+  if (!stats) return null;
+
+  const cards = [
+    { label: "Total Admin", value: stats.totalAdmins, sub: `${stats.activeAdmins} aktif`, color: "from-amber-400 to-yellow-500", icon: Shield },
+    { label: "Total Reseller", value: stats.totalResellers, sub: `${stats.activeResellers} aktif`, color: "from-blue-400 to-blue-600", icon: Users },
+    { label: "Total Pesanan", value: stats.totalOrders, sub: `${stats.pendingOrders} pending`, color: "from-purple-400 to-purple-600", icon: ShoppingBag },
+    { label: "Server Aktif", value: stats.approvedOrders, sub: "server berjalan", color: "from-emerald-400 to-emerald-600", icon: Server },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h2 className="text-xl font-bold text-white">Overview Sistem</h2>
+        <button onClick={load} className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-white transition-colors">
+          <RefreshCw className="w-4 h-4" /> Refresh
+        </button>
+      </div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {cards.map((c) => (
+          <div key={c.label} className="glass-panel rounded-2xl p-5 border border-white/10 relative overflow-hidden">
+            <div className={cn("absolute inset-0 bg-gradient-to-br opacity-5", c.color)} />
+            <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center mb-3 bg-gradient-to-br", c.color)}>
+              <c.icon className="w-5 h-5 text-white" />
+            </div>
+            <div className="text-3xl font-bold text-white">{c.value}</div>
+            <div className="text-sm font-medium text-zinc-300 mt-0.5">{c.label}</div>
+            <div className="text-xs text-muted-foreground mt-1">{c.sub}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ── Admins Tab ────────────────────────────────────────────────────────────────
+
+function AdminsSection({ token }: { token: string }) {
+  const [admins, setAdmins] = useState<AdminRow[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [showForm, setShowForm] = useState(false);
+  const [showPass, setShowPass] = useState(false);
+  const [form, setForm] = useState({ username: "", password: "", name: "", whatsapp: "" });
+  const [isSaving, setIsSaving] = useState(false);
+  const [resetId, setResetId] = useState<number | null>(null);
+  const [resetPass, setResetPass] = useState("");
+  const { toast } = useToast();
+  const api = makeApi(token);
+
+  const load = useCallback(async () => {
+    setIsLoading(true);
+    try { setAdmins(await api("/owner/admins")); }
+    finally { setIsLoading(false); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSaving(true);
+    try {
+      await api("/owner/admins", { method: "POST", body: JSON.stringify(form) });
+      toast({ title: "Admin dibuat!", description: `Akun admin ${form.username} berhasil dibuat.` });
+      setForm({ username: "", password: "", name: "", whatsapp: "" });
+      setShowForm(false);
+      load();
+    } catch (err: any) {
+      toast({ title: "Gagal", description: err.message, variant: "destructive" });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const toggleActive = async (a: AdminRow) => {
+    try {
+      await api(`/owner/admins/${a.id}`, { method: "PATCH", body: JSON.stringify({ isActive: !a.isActive }) });
+      toast({ title: a.isActive ? "Dinonaktifkan" : "Diaktifkan", description: `${a.name} berhasil diupdate.` });
+      load();
+    } catch (err: any) {
+      toast({ title: "Gagal", description: err.message, variant: "destructive" });
+    }
+  };
+
+  const deleteAdmin = async (a: AdminRow) => {
+    if (!confirm(`Yakin hapus admin "${a.name}"? Semua reseller miliknya tidak akan dihapus.`)) return;
+    try {
+      await api(`/owner/admins/${a.id}`, { method: "DELETE" });
+      toast({ title: "Dihapus", description: `Admin ${a.username} telah dihapus.` });
+      load();
+    } catch (err: any) {
+      toast({ title: "Gagal", description: err.message, variant: "destructive" });
+    }
+  };
+
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetId) return;
+    try {
+      await api(`/owner/admins/${resetId}/reset-password`, { method: "POST", body: JSON.stringify({ password: resetPass }) });
+      toast({ title: "Password direset!", description: "Password admin berhasil diganti." });
+      setResetId(null);
+      setResetPass("");
+    } catch (err: any) {
+      toast({ title: "Gagal", description: err.message, variant: "destructive" });
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-xl font-bold text-white">Manajemen Admin</h2>
+          <p className="text-sm text-muted-foreground">Kelola akun admin yang bisa mengelola reseller.</p>
+        </div>
+        <button
+          onClick={() => setShowForm(!showForm)}
+          className="flex items-center gap-2 px-4 py-2.5 bg-amber-400/10 hover:bg-amber-400/20 text-amber-400 border border-amber-400/30 rounded-xl font-medium transition-all text-sm"
+        >
+          {showForm ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+          {showForm ? "Batal" : "Tambah Admin"}
+        </button>
+      </div>
+
+      {showForm && (
+        <form onSubmit={handleCreate} className="glass-panel p-6 rounded-2xl border border-amber-400/20 space-y-4">
+          <h3 className="font-bold text-white">Buat Akun Admin Baru</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {[
+              { key: "username", label: "Username *", placeholder: "contoh: admin2", type: "text" },
+              { key: "password", label: "Password *", placeholder: "Min. 6 karakter", type: showPass ? "text" : "password" },
+              { key: "name", label: "Nama Lengkap *", placeholder: "Nama admin", type: "text" },
+              { key: "whatsapp", label: "WhatsApp (opsional)", placeholder: "08xxxxxxxxxx", type: "text" },
+            ].map((f) => (
+              <div key={f.key}>
+                <label className="block text-sm text-zinc-400 mb-1.5">{f.label}</label>
+                <input
+                  type={f.type}
+                  value={(form as any)[f.key]}
+                  onChange={(e) => setForm({ ...form, [f.key]: f.key === "username" ? e.target.value.toLowerCase() : e.target.value })}
+                  placeholder={f.placeholder}
+                  required={f.label.includes("*")}
+                  className="w-full px-4 py-2.5 bg-black/30 border border-white/10 rounded-xl text-white placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-amber-400/40 focus:border-amber-400 transition-all text-sm"
+                />
+              </div>
+            ))}
+          </div>
+          <div className="flex items-center gap-3">
+            <label className="flex items-center gap-2 text-sm text-zinc-400 cursor-pointer">
+              <input type="checkbox" checked={showPass} onChange={(e) => setShowPass(e.target.checked)} className="accent-amber-400" />
+              Tampilkan password
+            </label>
+          </div>
+          <button
+            type="submit"
+            disabled={isSaving}
+            className="px-6 py-2.5 bg-amber-400 hover:bg-amber-400/90 disabled:opacity-60 text-black font-bold rounded-xl transition-all text-sm flex items-center gap-2"
+          >
+            {isSaving && <span className="w-3.5 h-3.5 border-2 border-black/30 border-t-black rounded-full animate-spin" />}
+            Buat Admin
+          </button>
+        </form>
+      )}
+
+      {/* Reset password modal */}
+      {resetId !== null && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <form onSubmit={handleResetPassword} className="w-full max-w-sm glass-panel p-6 rounded-2xl border border-amber-400/20 space-y-4">
+            <h3 className="font-bold text-white">Reset Password Admin</h3>
+            <input
+              type="password"
+              value={resetPass}
+              onChange={(e) => setResetPass(e.target.value)}
+              placeholder="Password baru (min. 6 karakter)"
+              required
+              className="w-full px-4 py-2.5 bg-black/30 border border-white/10 rounded-xl text-white placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-amber-400/40 transition-all text-sm"
+            />
+            <div className="flex gap-3">
+              <button type="submit" className="flex-1 py-2.5 bg-amber-400 hover:bg-amber-400/90 text-black font-bold rounded-xl text-sm">Simpan</button>
+              <button type="button" onClick={() => { setResetId(null); setResetPass(""); }} className="flex-1 py-2.5 bg-white/5 hover:bg-white/10 text-white rounded-xl text-sm">Batal</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      <div className="glass-panel rounded-2xl overflow-hidden border border-white/10">
+        {isLoading ? (
+          <div className="flex items-center justify-center py-16"><LoadingSpinner /></div>
+        ) : admins.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-16 gap-3">
+            <Shield className="w-12 h-12 text-zinc-700" />
+            <p className="text-muted-foreground">Belum ada akun admin.</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-white/5 bg-white/[0.02]">
+                  <th className="px-6 py-4 text-left text-xs text-muted-foreground font-medium uppercase tracking-wider">Username</th>
+                  <th className="px-6 py-4 text-left text-xs text-muted-foreground font-medium uppercase tracking-wider">Nama</th>
+                  <th className="px-6 py-4 text-left text-xs text-muted-foreground font-medium uppercase tracking-wider">Reseller</th>
+                  <th className="px-6 py-4 text-left text-xs text-muted-foreground font-medium uppercase tracking-wider">Dibuat</th>
+                  <th className="px-6 py-4 text-left text-xs text-muted-foreground font-medium uppercase tracking-wider">Status</th>
+                  <th className="px-6 py-4 text-right text-xs text-muted-foreground font-medium uppercase tracking-wider">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {admins.map((a) => (
+                  <tr key={a.id} className="hover:bg-white/[0.02] transition-colors">
+                    <td className="px-6 py-4 font-mono text-amber-400 font-medium">{a.username}</td>
+                    <td className="px-6 py-4 text-white">{a.name}</td>
+                    <td className="px-6 py-4 text-muted-foreground">{a.resellerCount} reseller</td>
+                    <td className="px-6 py-4 text-muted-foreground text-xs">{format(new Date(a.createdAt), "d MMM yyyy", { locale: id })}</td>
+                    <td className="px-6 py-4">
+                      <span className={cn("px-2.5 py-1 rounded-full text-xs font-bold border", a.isActive ? "bg-emerald-400/10 text-emerald-400 border-emerald-400/20" : "bg-red-400/10 text-red-400 border-red-400/20")}>
+                        {a.isActive ? "Aktif" : "Nonaktif"}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="flex items-center justify-end gap-1">
+                        <button
+                          onClick={() => { setResetId(a.id); setResetPass(""); }}
+                          className="p-2 rounded-lg text-muted-foreground hover:text-amber-400 hover:bg-amber-400/10 transition-colors"
+                          title="Reset password"
+                        >
+                          <Lock className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => toggleActive(a)}
+                          className={cn("p-2 rounded-lg transition-colors", a.isActive ? "text-emerald-400 hover:bg-emerald-400/10" : "text-zinc-500 hover:bg-white/10")}
+                          title={a.isActive ? "Nonaktifkan" : "Aktifkan"}
+                        >
+                          {a.isActive ? <ToggleRight className="w-5 h-5" /> : <ToggleLeft className="w-5 h-5" />}
+                        </button>
+                        <button
+                          onClick={() => deleteAdmin(a)}
+                          className="p-2 rounded-lg text-muted-foreground hover:text-red-400 hover:bg-red-400/10 transition-colors"
+                          title="Hapus admin"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Resellers Section ─────────────────────────────────────────────────────────
+
+function ResellersSection({ token }: { token: string }) {
+  const [resellers, setResellers] = useState<ResellerRow[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const { toast } = useToast();
+  const api = makeApi(token);
+
+  const load = useCallback(async () => {
+    setIsLoading(true);
+    try { setResellers(await api("/owner/resellers")); }
+    finally { setIsLoading(false); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-xl font-bold text-white">Semua Reseller</h2>
+          <p className="text-sm text-muted-foreground">Daftar seluruh reseller dari semua admin.</p>
+        </div>
+        <button onClick={load} className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-white transition-colors">
+          <RefreshCw className="w-4 h-4" /> Refresh
+        </button>
+      </div>
+
+      <div className="glass-panel rounded-2xl overflow-hidden border border-white/10">
+        {isLoading ? (
+          <div className="flex items-center justify-center py-16"><LoadingSpinner /></div>
+        ) : resellers.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-16 gap-3">
+            <Users className="w-12 h-12 text-zinc-700" />
+            <p className="text-muted-foreground">Belum ada reseller.</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-white/5 bg-white/[0.02]">
+                  <th className="px-6 py-4 text-left text-xs text-muted-foreground font-medium uppercase tracking-wider">Reseller</th>
+                  <th className="px-6 py-4 text-left text-xs text-muted-foreground font-medium uppercase tracking-wider">Admin</th>
+                  <th className="px-6 py-4 text-left text-xs text-muted-foreground font-medium uppercase tracking-wider">WhatsApp</th>
+                  <th className="px-6 py-4 text-left text-xs text-muted-foreground font-medium uppercase tracking-wider">Dibuat</th>
+                  <th className="px-6 py-4 text-left text-xs text-muted-foreground font-medium uppercase tracking-wider">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {resellers.map((r) => (
+                  <tr key={r.id} className="hover:bg-white/[0.02] transition-colors">
+                    <td className="px-6 py-4">
+                      <div className="font-mono text-primary font-medium">{r.username}</div>
+                      <div className="text-xs text-muted-foreground">{r.name}</div>
+                    </td>
+                    <td className="px-6 py-4">
+                      {r.adminName ? (
+                        <div>
+                          <div className="text-amber-400 font-medium">{r.adminUsername}</div>
+                          <div className="text-xs text-muted-foreground">{r.adminName}</div>
+                        </div>
+                      ) : <span className="text-zinc-600 text-xs">Tanpa admin</span>}
+                    </td>
+                    <td className="px-6 py-4 text-muted-foreground">{r.whatsapp || "-"}</td>
+                    <td className="px-6 py-4 text-muted-foreground text-xs">{format(new Date(r.createdAt), "d MMM yyyy", { locale: id })}</td>
+                    <td className="px-6 py-4">
+                      <span className={cn("px-2.5 py-1 rounded-full text-xs font-bold border", r.isActive ? "bg-emerald-400/10 text-emerald-400 border-emerald-400/20" : "bg-red-400/10 text-red-400 border-red-400/20")}>
+                        {r.isActive ? "Aktif" : "Nonaktif"}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Orders Section ────────────────────────────────────────────────────────────
+
+const statusConfig: Record<string, { label: string; cls: string }> = {
+  approved: { label: "DISETUJUI", cls: "bg-emerald-400/10 text-emerald-400 border-emerald-400/20" },
+  pending:  { label: "PENDING",   cls: "bg-yellow-400/10 text-yellow-400 border-yellow-400/20"   },
+  rejected: { label: "DITOLAK",  cls: "bg-red-400/10    text-red-400    border-red-400/20"       },
+};
+
+function OrdersSection({ token }: { token: string }) {
+  const [orders, setOrders] = useState<OrderRow[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [showPass, setShowPass] = useState<Record<number, boolean>>({});
+  const { toast } = useToast();
+  const api = makeApi(token);
+
+  const load = useCallback(async () => {
+    setIsLoading(true);
+    try { setOrders(await api("/owner/orders")); }
+    finally { setIsLoading(false); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const q = search.toLowerCase().trim();
+  const filtered = q
+    ? orders.filter((o) => [o.customerName, o.customerEmail, o.serverName, o.packageName, o.resellerUsername, o.adminName].some((f) => f?.toLowerCase().includes(q)))
+    : orders;
+
+  const copy = (text: string) => {
+    navigator.clipboard.writeText(text);
+    toast({ title: "Disalin!", duration: 1500 });
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between gap-4 flex-wrap">
+        <div>
+          <h2 className="text-xl font-bold text-white">Semua Pesanan</h2>
+          <p className="text-sm text-muted-foreground">Seluruh pesanan dari semua admin dan reseller.</p>
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="relative">
+            <input
+              type="text"
+              placeholder="Cari pesanan..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9 pr-4 py-2 bg-black/30 border border-white/10 rounded-xl text-white placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-primary/40 text-sm w-56"
+            />
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500 text-xs">🔍</span>
+          </div>
+          <button onClick={load} className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-white transition-colors px-3 py-2">
+            <RefreshCw className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      <div className="glass-panel rounded-2xl overflow-hidden border border-white/10">
+        {isLoading ? (
+          <div className="flex items-center justify-center py-16"><LoadingSpinner /></div>
+        ) : filtered.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-16 gap-3">
+            <ShoppingBag className="w-12 h-12 text-zinc-700" />
+            <p className="text-muted-foreground">Tidak ada pesanan ditemukan.</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-white/5 bg-white/[0.02]">
+                  <th className="px-6 py-4 text-left text-xs text-muted-foreground font-medium uppercase tracking-wider w-8"></th>
+                  <th className="px-6 py-4 text-left text-xs text-muted-foreground font-medium uppercase tracking-wider">Pelanggan</th>
+                  <th className="px-6 py-4 text-left text-xs text-muted-foreground font-medium uppercase tracking-wider">Reseller / Admin</th>
+                  <th className="px-6 py-4 text-left text-xs text-muted-foreground font-medium uppercase tracking-wider">Paket</th>
+                  <th className="px-6 py-4 text-left text-xs text-muted-foreground font-medium uppercase tracking-wider">Tanggal</th>
+                  <th className="px-6 py-4 text-left text-xs text-muted-foreground font-medium uppercase tracking-wider">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {filtered.map((o) => {
+                  const sc = statusConfig[o.status] || { label: o.status, cls: "bg-zinc-400/10 text-zinc-400 border-zinc-400/20" };
+                  const isExpanded = expandedId === o.id;
+                  return (
+                    <>
+                      <tr
+                        key={o.id}
+                        className="hover:bg-white/[0.02] transition-colors cursor-pointer"
+                        onClick={() => setExpandedId(isExpanded ? null : o.id)}
+                      >
+                        <td className="px-4 py-4 text-muted-foreground">
+                          {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="text-white font-medium">{o.customerName}</div>
+                          <div className="text-xs text-muted-foreground">{o.customerEmail}</div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="font-mono text-primary text-xs">{o.resellerUsername || "-"}</div>
+                          <div className="text-xs text-amber-400">{o.adminName || "Tanpa admin"}</div>
+                        </td>
+                        <td className="px-6 py-4 text-white">{o.packageName}</td>
+                        <td className="px-6 py-4 text-muted-foreground text-xs">{format(new Date(o.createdAt), "d MMM yyyy", { locale: id })}</td>
+                        <td className="px-6 py-4">
+                          <span className={cn("px-2 py-1 rounded-full text-xs font-bold border", sc.cls)}>{sc.label}</span>
+                        </td>
+                      </tr>
+                      {isExpanded && (
+                        <tr key={`exp-${o.id}`} className="bg-white/[0.02]">
+                          <td colSpan={6} className="px-8 py-5 border-b border-white/5">
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
+                              {[
+                                { label: "Server", value: o.serverName },
+                                { label: "Email", value: o.customerEmail },
+                                { label: "WhatsApp", value: o.customerWhatsapp || "-" },
+                              ].map((f) => (
+                                <div key={f.label}>
+                                  <div className="text-zinc-500 text-xs mb-1">{f.label}</div>
+                                  <div className="text-white">{f.value}</div>
+                                </div>
+                              ))}
+                              {o.status === "approved" && o.pterodactylServerUuid && (
+                                <>
+                                  <div>
+                                    <div className="text-zinc-500 text-xs mb-1">Panel URL</div>
+                                    <div className="flex items-center gap-2">
+                                      <span className="font-mono text-xs text-blue-400 truncate">{PANEL_URL}</span>
+                                      <button onClick={(e) => { e.stopPropagation(); copy(PANEL_URL); }} className="text-muted-foreground hover:text-white flex-shrink-0">
+                                        <Server className="w-3.5 h-3.5" />
+                                      </button>
+                                    </div>
+                                  </div>
+                                  <div>
+                                    <div className="text-zinc-500 text-xs mb-1">UUID Server</div>
+                                    <div className="flex items-center gap-2">
+                                      <span className="font-mono text-xs text-muted-foreground truncate">{o.pterodactylServerUuid}</span>
+                                      <button onClick={(e) => { e.stopPropagation(); copy(o.pterodactylServerUuid!); }} className="text-muted-foreground hover:text-white flex-shrink-0">
+                                        <Server className="w-3.5 h-3.5" />
+                                      </button>
+                                    </div>
+                                  </div>
+                                  {o.pterodactylUserPassword && (
+                                    <div>
+                                      <div className="text-zinc-500 text-xs mb-1">Password Panel</div>
+                                      <div className="flex items-center gap-2">
+                                        <span className="font-mono text-xs text-white">
+                                          {showPass[o.id] ? o.pterodactylUserPassword : "••••••••"}
+                                        </span>
+                                        <button onClick={(e) => { e.stopPropagation(); setShowPass((p) => ({ ...p, [o.id]: !p[o.id] })); }} className="text-muted-foreground hover:text-white">
+                                          {showPass[o.id] ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                                        </button>
+                                        <button onClick={(e) => { e.stopPropagation(); copy(o.pterodactylUserPassword!); }} className="text-muted-foreground hover:text-white">
+                                          <Server className="w-3.5 h-3.5" />
+                                        </button>
+                                      </div>
+                                    </div>
+                                  )}
+                                </>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Owner Dashboard ───────────────────────────────────────────────────────────
+
+type Tab = "stats" | "admins" | "resellers" | "orders";
+
+function OwnerDashboard({ token, onLogout }: { token: string; onLogout: () => void }) {
+  const [activeTab, setActiveTab] = useState<Tab>("stats");
+  const [, setLocation] = useLocation();
+
+  const tabs: { id: Tab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+    { id: "stats",     label: "Dashboard",  icon: LayoutDashboard },
+    { id: "admins",    label: "Admin",      icon: Shield },
+    { id: "resellers", label: "Reseller",   icon: Users },
+    { id: "orders",    label: "Pesanan",    icon: ShoppingBag },
+  ];
+
+  const handleLogout = () => {
+    onLogout();
+    setLocation("/");
+  };
+
+  return (
+    <PageTransition className="pt-24 pb-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-screen">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+        <div>
+          <div className="flex items-center gap-3 mb-1">
+            <Crown className="w-7 h-7 text-amber-400" />
+            <h1 className="text-3xl font-display font-bold text-white">Owner Panel</h1>
+          </div>
+          <p className="text-sm text-muted-foreground">Kontrol penuh atas seluruh sistem.</p>
+        </div>
+        <button
+          onClick={handleLogout}
+          className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-white hover:bg-red-500/20 hover:text-red-400 hover:border-red-500/30 transition-all"
+        >
+          <LogOut className="w-4 h-4" /> Keluar
+        </button>
+      </div>
+
+      <div className="flex space-x-1 bg-black/40 p-1 rounded-2xl border border-white/5 mb-8 w-full md:w-auto md:inline-flex overflow-x-auto">
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            onClick={() => setActiveTab(tab.id)}
+            className={cn(
+              "flex-shrink-0 flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-medium transition-all text-sm whitespace-nowrap",
+              activeTab === tab.id
+                ? "bg-amber-400/20 text-amber-400 shadow-lg border border-amber-400/20"
+                : "text-zinc-500 hover:text-white hover:bg-white/5"
+            )}
+          >
+            <tab.icon className="w-4 h-4" />
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="min-h-[50vh]">
+        {activeTab === "stats"     && <StatsSection token={token} />}
+        {activeTab === "admins"    && <AdminsSection token={token} />}
+        {activeTab === "resellers" && <ResellersSection token={token} />}
+        {activeTab === "orders"    && <OrdersSection token={token} />}
+      </div>
+    </PageTransition>
+  );
+}
+
+// ── Main Page ─────────────────────────────────────────────────────────────────
+
+export function OwnerPanel() {
+  const [token, setToken] = useState<string | null>(null);
+  const [isChecking, setIsChecking] = useState(true);
+
+  useEffect(() => {
+    const saved = sessionStorage.getItem("owner_token");
+    if (saved) setToken(saved);
+    setIsChecking(false);
+  }, []);
+
+  const handleLogin = (t: string) => setToken(t);
+  const handleLogout = () => {
+    sessionStorage.removeItem("owner_token");
+    setToken(null);
+  };
+
+  if (isChecking) return null;
+  return token
+    ? <OwnerDashboard token={token} onLogout={handleLogout} />
+    : <OwnerLogin onLogin={handleLogin} />;
+}

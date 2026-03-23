@@ -8,6 +8,8 @@ import { useToast } from "@/hooks/use-toast";
 const API_BASE = import.meta.env.BASE_URL.replace(/\/$/, "") + "/api";
 const PANEL_URL = "https://panel-private.habibimarket.dpdns.org";
 
+interface OrdersTabProps { token: string }
+
 type Status = "pending" | "approved" | "rejected";
 
 interface AdminOrder {
@@ -35,17 +37,20 @@ const statusCfg: Record<Status, { label: string; cls: string }> = {
   rejected: { label: "DITOLAK", cls: "bg-red-400/10     text-red-400     border-red-400/20"     },
 };
 
-async function apiCall(path: string, options: RequestInit = {}) {
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers: { "Content-Type": "application/json", ...options.headers },
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((data as any).error || "Permintaan gagal");
-  return data;
+function makeApiCall(token: string) {
+  return async function apiCall(path: string, options: RequestInit = {}) {
+    const res = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, ...options.headers },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error((data as any).error || "Permintaan gagal");
+    return data;
+  };
 }
 
-export function OrdersTab() {
+export function OrdersTab({ token }: OrdersTabProps) {
+  const apiCall = makeApiCall(token);
   const [orders, setOrders]       = useState<AdminOrder[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch]       = useState("");

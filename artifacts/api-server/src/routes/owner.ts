@@ -1,0 +1,216 @@
+import { Router, type IRouter } from "express";
+import { db, adminsTable, resellersTable, ordersTable, packagesTable } from "@workspace/db";
+import { eq, count, asc, desc } from "drizzle-orm";
+import { hashPassword, verifyPassword } from "../lib/auth";
+import { requireOwnerAuth } from "../lib/adminAuth";
+
+const router: IRouter = Router();
+
+// All owner routes require owner auth
+router.use("/owner", requireOwnerAuth);
+
+// Stats overview
+router.get("/owner/stats", async (req, res): Promise<void> => {
+  const [
+    [totalAdmins], [activeAdmins],
+    [totalResellers], [activeResellers],
+    [totalOrders], [approvedOrders], [pendingOrders],
+  ] = await Promise.all([
+    db.select({ count: count() }).from(adminsTable),
+    db.select({ count: count() }).from(adminsTable).where(eq(adminsTable.isActive, true)),
+    db.select({ count: count() }).from(resellersTable),
+    db.select({ count: count() }).from(resellersTable).where(eq(resellersTable.isActive, true)),
+    db.select({ count: count() }).from(ordersTable),
+    db.select({ count: count() }).from(ordersTable).where(eq(ordersTable.status, "approved")),
+    db.select({ count: count() }).from(ordersTable).where(eq(ordersTable.status, "pending")),
+  ]);
+
+  res.json({
+    totalAdmins: totalAdmins.count,
+    activeAdmins: activeAdmins.count,
+    totalResellers: totalResellers.count,
+    activeResellers: activeResellers.count,
+    totalOrders: totalOrders.count,
+    approvedOrders: approvedOrders.count,
+    pendingOrders: pendingOrders.count,
+  });
+});
+
+// List all admins with reseller count
+router.get("/owner/admins", async (req, res): Promise<void> => {
+  const admins = await db
+    .select({
+      id: adminsTable.id,
+      username: adminsTable.username,
+      name: adminsTable.name,
+      whatsapp: adminsTable.whatsapp,
+      isActive: adminsTable.isActive,
+      createdAt: adminsTable.createdAt,
+    })
+    .from(adminsTable)
+    .orderBy(asc(adminsTable.createdAt));
+
+  // Get reseller count per admin
+  const resellerCounts = await db
+    .select({ adminId: resellersTable.adminId, count: count() })
+    .from(resellersTable)
+    .groupBy(resellersTable.adminId);
+
+  const countMap = new Map(resellerCounts.map((r) => [r.adminId, r.count]));
+
+  res.json(admins.map((a) => ({ ...a, resellerCount: countMap.get(a.id) ?? 0 })));
+});
+
+// Create admin
+router.post("/owner/admins", async (req, res): Promise<void> => {
+  const { username, password, name, whatsapp } = req.body;
+  if (!username || !password || !name) {
+    res.status(400).json({ error: "username, password, dan name wajib diisi." });
+    return;
+  }
+  if (password.length < 6) {
+    res.status(400).json({ error: "Password minimal 6 karakter." });
+    return;
+  }
+  try {
+    const [admin] = await db
+      .insert(adminsTable)
+      .values({
+        username: username.trim().toLowerCase(),
+        passwordHash: hashPassword(password),
+        name: name.trim(),
+        whatsapp: whatsapp || null,
+      })
+      .returning({
+        id: adminsTable.id,
+        username: adminsTable.username,
+        name: adminsTable.name,
+        whatsapp: adminsTable.whatsapp,
+        isActive: adminsTable.isActive,
+        createdAt: adminsTable.createdAt,
+      });
+    res.status(201).json({ ...admin, resellerCount: 0 });
+  } catch (err: any) {
+    if (err.code === "23505") {
+      res.status(409).json({ error: "Username sudah digunakan." });
+    } else {
+      res.status(500).json({ error: err.message });
+    }
+  }
+});
+
+// Update admin (toggle active, change password, name, whatsapp)
+router.patch("/owner/admins/:id", async (req, res): Promise<void> => {
+  const id = parseInt(req.params.id);
+  if (isNaN(id)) { res.status(400).json({ error: "ID tidak valid." }); return; }
+
+  const { isActive, password, name, whatsapp } = req.body;
+  const updates: Record<string, any> = {};
+  if (typeof isActive === "boolean") updates.isActive = isActive;
+  if (name) updates.name = name.trim();
+  if (whatsapp !== undefined) updates.whatsapp = whatsapp || null;
+  if (password) {
+    if (password.length < 6) { res.status(400).json({ error: "Password minimal 6 karakter." }); return; }
+    updates.passwordHash = hashPassword(password);
+  }
+
+  if (Object.keys(updates).length === 0) {
+    res.status(400).json({ error: "Tidak ada data yang diupdate." });
+    return;
+  }
+
+  const [updated] = await db
+    .update(adminsTable)
+    .set(updates)
+    .where(eq(adminsTable.id, id))
+    .returning({
+      id: adminsTable.id,
+      username: adminsTable.username,
+      name: adminsTable.name,
+      whatsapp: adminsTable.whatsapp,
+      isActive: adminsTable.isActive,
+      createdAt: adminsTable.createdAt,
+    });
+
+  if (!updated) { res.status(404).json({ error: "Admin tidak ditemukan." }); return; }
+  res.json(updated);
+});
+
+// Delete admin
+router.delete("/owner/admins/:id", async (req, res): Promise<void> => {
+  const id = parseInt(req.params.id);
+  if (isNaN(id)) { res.status(400).json({ error: "ID tidak valid." }); return; }
+  await db.delete(adminsTable).where(eq(adminsTable.id, id));
+  res.sendStatus(204);
+});
+
+// All resellers with admin info
+router.get("/owner/resellers", async (req, res): Promise<void> => {
+  const resellers = await db
+    .select({
+      id: resellersTable.id,
+      adminId: resellersTable.adminId,
+      adminName: adminsTable.name,
+      adminUsername: adminsTable.username,
+      username: resellersTable.username,
+      name: resellersTable.name,
+      whatsapp: resellersTable.whatsapp,
+      isActive: resellersTable.isActive,
+      createdAt: resellersTable.createdAt,
+    })
+    .from(resellersTable)
+    .leftJoin(adminsTable, eq(resellersTable.adminId, adminsTable.id))
+    .orderBy(desc(resellersTable.createdAt));
+  res.json(resellers);
+});
+
+// All orders with admin + reseller info
+router.get("/owner/orders", async (req, res): Promise<void> => {
+  const orders = await db
+    .select({
+      id: ordersTable.id,
+      resellerId: ordersTable.resellerId,
+      resellerName: resellersTable.name,
+      resellerUsername: resellersTable.username,
+      adminId: resellersTable.adminId,
+      adminName: adminsTable.name,
+      packageId: ordersTable.packageId,
+      packageName: packagesTable.name,
+      customerName: ordersTable.customerName,
+      customerEmail: ordersTable.customerEmail,
+      customerWhatsapp: ordersTable.customerWhatsapp,
+      serverName: ordersTable.serverName,
+      status: ordersTable.status,
+      pterodactylServerId: ordersTable.pterodactylServerId,
+      pterodactylServerUuid: ordersTable.pterodactylServerUuid,
+      pterodactylUserPassword: ordersTable.pterodactylUserPassword,
+      notes: ordersTable.notes,
+      createdAt: ordersTable.createdAt,
+    })
+    .from(ordersTable)
+    .innerJoin(packagesTable, eq(ordersTable.packageId, packagesTable.id))
+    .leftJoin(resellersTable, eq(ordersTable.resellerId, resellersTable.id))
+    .leftJoin(adminsTable, eq(resellersTable.adminId, adminsTable.id))
+    .orderBy(desc(ordersTable.createdAt));
+  res.json(orders);
+});
+
+// Reset admin password
+router.post("/owner/admins/:id/reset-password", async (req, res): Promise<void> => {
+  const id = parseInt(req.params.id);
+  if (isNaN(id)) { res.status(400).json({ error: "ID tidak valid." }); return; }
+  const { password } = req.body;
+  if (!password || password.length < 6) {
+    res.status(400).json({ error: "Password minimal 6 karakter." });
+    return;
+  }
+  const [updated] = await db
+    .update(adminsTable)
+    .set({ passwordHash: hashPassword(password) })
+    .where(eq(adminsTable.id, id))
+    .returning({ id: adminsTable.id, username: adminsTable.username });
+  if (!updated) { res.status(404).json({ error: "Admin tidak ditemukan." }); return; }
+  res.json({ message: "Password berhasil direset." });
+});
+
+export default router;

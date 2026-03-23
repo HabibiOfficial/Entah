@@ -4,13 +4,17 @@ import packagesRouter from "./packages";
 import ordersRouter from "./orders";
 import adminRouter from "./admin";
 import authRouter from "./auth";
+import adminAuthRouter from "./adminAuth";
+import ownerRouter from "./owner";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
 router.use(authRouter);
+router.use(adminAuthRouter);
 router.use(packagesRouter);
 router.use(ordersRouter);
 router.use(adminRouter);
+router.use(ownerRouter);
 
 export default router;

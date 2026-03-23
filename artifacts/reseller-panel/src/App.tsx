@@ -14,6 +14,7 @@ import { OrderStatus } from "@/pages/OrderStatus";
 import { Admin } from "@/pages/Admin";
 import { Login } from "@/pages/Login";
 import { MyServers } from "@/pages/MyServers";
+import { OwnerPanel } from "@/pages/OwnerPanel";
 import NotFound from "@/pages/not-found";
 import { useLocation } from "wouter";
 import { useEffect } from "react";
@@ -60,6 +61,7 @@ function Router() {
           <Route path="/order/:id" component={ProtectedOrder} />
           <Route path="/status/:id?" component={OrderStatus} />
           <Route path="/admin" component={Admin} />
+          <Route path="/owner" component={OwnerPanel} />
           <Route component={NotFound} />
         </Switch>
       </main>

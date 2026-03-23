@@ -5,6 +5,8 @@ import { cn } from "@/lib/utils";
 
 const API_BASE = import.meta.env.BASE_URL.replace(/\/$/, "") + "/api";
 
+interface StatsTabProps { token: string }
+
 interface Stats {
   totalOrders: number;
   pendingOrders: number;
@@ -16,14 +18,16 @@ interface Stats {
   activeResellers: number;
 }
 
-export function StatsTab() {
+export function StatsTab({ token }: StatsTabProps) {
   const [stats, setStats] = useState<Stats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   const load = async () => {
     setIsLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/admin/stats`);
+      const res = await fetch(`${API_BASE}/admin/stats`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
       const data = await res.json();
       setStats(data);
     } finally {

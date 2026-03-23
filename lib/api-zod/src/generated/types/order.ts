@@ -22,6 +22,8 @@ export interface Order {
   /** @nullable */
   pterodactylServerUuid?: string | null;
   /** @nullable */
+  pterodactylUserPassword?: string | null;
+  /** @nullable */
   notes?: string | null;
   createdAt: Date;
   package: Package;

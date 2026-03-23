@@ -21,37 +21,35 @@ import { listNodes, listAllEggs, getOrCreateUser, createServer } from "../lib/pt
 
 const router: IRouter = Router();
 
-const orderWithPackageQuery = (db: any) =>
-  db
-    .select({
-      id: ordersTable.id,
-      packageId: ordersTable.packageId,
-      customerName: ordersTable.customerName,
-      customerEmail: ordersTable.customerEmail,
-      customerWhatsapp: ordersTable.customerWhatsapp,
-      serverName: ordersTable.serverName,
-      status: ordersTable.status,
-      pterodactylServerId: ordersTable.pterodactylServerId,
-      pterodactylServerUuid: ordersTable.pterodactylServerUuid,
-      notes: ordersTable.notes,
-      createdAt: ordersTable.createdAt,
-      package: {
-        id: packagesTable.id,
-        name: packagesTable.name,
-        description: packagesTable.description,
-        ramMb: packagesTable.ramMb,
-        diskMb: packagesTable.diskMb,
-        cpuPercent: packagesTable.cpuPercent,
-        pricePerMonth: packagesTable.pricePerMonth,
-        isUnlimited: packagesTable.isUnlimited,
-        isActive: packagesTable.isActive,
-        eggId: packagesTable.eggId,
-        nodeId: packagesTable.nodeId,
-        createdAt: packagesTable.createdAt,
-      },
-    })
-    .from(ordersTable)
-    .innerJoin(packagesTable, eq(ordersTable.packageId, packagesTable.id));
+const pkgFields = {
+  id: packagesTable.id,
+  name: packagesTable.name,
+  description: packagesTable.description,
+  ramMb: packagesTable.ramMb,
+  diskMb: packagesTable.diskMb,
+  cpuPercent: packagesTable.cpuPercent,
+  pricePerMonth: packagesTable.pricePerMonth,
+  isUnlimited: packagesTable.isUnlimited,
+  isActive: packagesTable.isActive,
+  eggId: packagesTable.eggId,
+  nodeId: packagesTable.nodeId,
+  createdAt: packagesTable.createdAt,
+};
+
+const orderFields = {
+  id: ordersTable.id,
+  packageId: ordersTable.packageId,
+  customerName: ordersTable.customerName,
+  customerEmail: ordersTable.customerEmail,
+  customerWhatsapp: ordersTable.customerWhatsapp,
+  serverName: ordersTable.serverName,
+  status: ordersTable.status,
+  pterodactylServerId: ordersTable.pterodactylServerId,
+  pterodactylServerUuid: ordersTable.pterodactylServerUuid,
+  pterodactylUserPassword: ordersTable.pterodactylUserPassword,
+  notes: ordersTable.notes,
+  createdAt: ordersTable.createdAt,
+};
 
 router.get("/admin/packages", async (req, res): Promise<void> => {
   const packages = await db.select().from(packagesTable).orderBy(asc(packagesTable.isUnlimited), asc(packagesTable.ramMb));
@@ -64,7 +62,6 @@ router.post("/admin/packages", async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-
   const [pkg] = await db.insert(packagesTable).values(parsed.data).returning();
   res.status(201).json(AdminListPackagesResponse.parse([pkg])[0]);
 });
@@ -75,24 +72,20 @@ router.patch("/admin/packages/:id", async (req, res): Promise<void> => {
     res.status(400).json({ error: params.error.message });
     return;
   }
-
   const parsed = AdminUpdatePackageBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-
   const [pkg] = await db
     .update(packagesTable)
     .set(parsed.data)
     .where(eq(packagesTable.id, params.data.id))
     .returning();
-
   if (!pkg) {
     res.status(404).json({ error: "Paket tidak ditemukan" });
     return;
   }
-
   res.json(AdminUpdatePackageResponse.parse(pkg));
 });
 
@@ -102,13 +95,16 @@ router.delete("/admin/packages/:id", async (req, res): Promise<void> => {
     res.status(400).json({ error: params.error.message });
     return;
   }
-
   await db.delete(packagesTable).where(eq(packagesTable.id, params.data.id));
   res.sendStatus(204);
 });
 
 router.get("/admin/orders", async (req, res): Promise<void> => {
-  const orders = await orderWithPackageQuery(db).orderBy(ordersTable.createdAt);
+  const orders = await db
+    .select({ ...orderFields, package: pkgFields })
+    .from(ordersTable)
+    .innerJoin(packagesTable, eq(ordersTable.packageId, packagesTable.id))
+    .orderBy(ordersTable.createdAt);
   res.json(AdminListOrdersResponse.parse(orders));
 });
 
@@ -119,27 +115,29 @@ router.post("/admin/orders/:id/approve", async (req, res): Promise<void> => {
     return;
   }
 
-  const [order] = await orderWithPackageQuery(db).where(eq(ordersTable.id, params.data.id));
+  const [order] = await db
+    .select({ ...orderFields, package: pkgFields })
+    .from(ordersTable)
+    .innerJoin(packagesTable, eq(ordersTable.packageId, packagesTable.id))
+    .where(eq(ordersTable.id, params.data.id));
 
   if (!order) {
     res.status(404).json({ error: "Order tidak ditemukan" });
     return;
   }
-
   if (order.status !== "pending") {
     res.status(400).json({ error: "Order sudah diproses" });
     return;
   }
 
   const pkg = order.package;
-
   if (!pkg.eggId || !pkg.nodeId) {
     res.status(400).json({ error: "Paket belum dikonfigurasi egg/node Pterodactyl. Silakan update paket terlebih dahulu." });
     return;
   }
 
   try {
-    const pteroUser = await getOrCreateUser(order.customerEmail, order.customerName);
+    const { user: pteroUser, password } = await getOrCreateUser(order.customerEmail, order.customerName);
 
     const server = await createServer({
       name: order.serverName,
@@ -158,11 +156,17 @@ router.post("/admin/orders/:id/approve", async (req, res): Promise<void> => {
         status: "approved",
         pterodactylServerId: server.id,
         pterodactylServerUuid: server.uuid,
+        pterodactylUserPassword: password,
       })
       .where(eq(ordersTable.id, params.data.id))
       .returning();
 
-    const [fullOrder] = await orderWithPackageQuery(db).where(eq(ordersTable.id, updated.id));
+    const [fullOrder] = await db
+      .select({ ...orderFields, package: pkgFields })
+      .from(ordersTable)
+      .innerJoin(packagesTable, eq(ordersTable.packageId, packagesTable.id))
+      .where(eq(ordersTable.id, updated.id));
+
     res.json(AdminApproveOrderResponse.parse(fullOrder));
   } catch (err: any) {
     req.log.error({ err }, "Failed to create Pterodactyl server");
@@ -188,7 +192,12 @@ router.post("/admin/orders/:id/reject", async (req, res): Promise<void> => {
     return;
   }
 
-  const [fullOrder] = await orderWithPackageQuery(db).where(eq(ordersTable.id, updated.id));
+  const [fullOrder] = await db
+    .select({ ...orderFields, package: pkgFields })
+    .from(ordersTable)
+    .innerJoin(packagesTable, eq(ordersTable.packageId, packagesTable.id))
+    .where(eq(ordersTable.id, updated.id));
+
   res.json(AdminRejectOrderResponse.parse(fullOrder));
 });
 

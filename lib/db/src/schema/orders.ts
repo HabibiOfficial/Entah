@@ -13,10 +13,11 @@ export const ordersTable = pgTable("orders", {
   status: text("status", { enum: ["pending", "approved", "rejected"] }).notNull().default("pending"),
   pterodactylServerId: integer("pterodactyl_server_id"),
   pterodactylServerUuid: text("pterodactyl_server_uuid"),
+  pterodactylUserPassword: text("pterodactyl_user_password"),
   notes: text("notes"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-export const insertOrderSchema = createInsertSchema(ordersTable).omit({ id: true, createdAt: true, status: true, pterodactylServerId: true, pterodactylServerUuid: true });
+export const insertOrderSchema = createInsertSchema(ordersTable).omit({ id: true, createdAt: true, status: true, pterodactylServerId: true, pterodactylServerUuid: true, pterodactylUserPassword: true });
 export type InsertOrder = z.infer<typeof insertOrderSchema>;
 export type Order = typeof ordersTable.$inferSelect;

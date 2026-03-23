@@ -25,6 +25,22 @@ async function pterodactylRequest(path: string, options: RequestInit = {}) {
   return response.json();
 }
 
+function generatePassword(length = 14): string {
+  const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  const lower = "abcdefghjkmnpqrstuvwxyz";
+  const digits = "23456789";
+  const special = "@#$!";
+  const all = upper + lower + digits + special;
+  let pwd = upper[Math.floor(Math.random() * upper.length)]
+    + lower[Math.floor(Math.random() * lower.length)]
+    + digits[Math.floor(Math.random() * digits.length)]
+    + special[Math.floor(Math.random() * special.length)];
+  for (let i = pwd.length; i < length; i++) {
+    pwd += all[Math.floor(Math.random() * all.length)];
+  }
+  return pwd.split("").sort(() => Math.random() - 0.5).join("");
+}
+
 export async function listNodes() {
   const data = await pterodactylRequest("/nodes");
   return (data.data || []).map((n: any) => ({
@@ -93,7 +109,7 @@ export async function listUsers() {
   return data.data || [];
 }
 
-export async function createUser(email: string, username: string, firstName: string, lastName: string) {
+export async function createUser(email: string, username: string, firstName: string, lastName: string, password: string) {
   const data = await pterodactylRequest("/users", {
     method: "POST",
     body: JSON.stringify({
@@ -101,22 +117,39 @@ export async function createUser(email: string, username: string, firstName: str
       username,
       first_name: firstName,
       last_name: lastName,
+      password,
     }),
   });
   return data.attributes;
 }
 
-export async function getOrCreateUser(email: string, customerName: string) {
+export async function updateUserPassword(userId: number, password: string) {
+  const data = await pterodactylRequest(`/users/${userId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ password }),
+  });
+  return data.attributes;
+}
+
+/** Get or create a user; always generates a new password and updates it */
+export async function getOrCreateUser(email: string, customerName: string): Promise<{ user: any; password: string }> {
+  const password = generatePassword();
   const users = await listUsers();
   const existing = users.find((u: any) => u.attributes.email === email);
-  if (existing) return existing.attributes;
+
+  if (existing) {
+    // Update password so customer gets fresh credentials
+    await updateUserPassword(existing.attributes.id, password);
+    return { user: existing.attributes, password };
+  }
 
   const nameParts = customerName.split(" ");
   const firstName = nameParts[0] || customerName;
   const lastName = nameParts.slice(1).join(" ") || "User";
   const username = email.split("@")[0].replace(/[^a-z0-9_\-]/gi, "_").toLowerCase();
 
-  return createUser(email, username, firstName, lastName);
+  const user = await createUser(email, username, firstName, lastName, password);
+  return { user, password };
 }
 
 export async function createServer(params: {
@@ -133,7 +166,6 @@ export async function createServer(params: {
   const disk = params.diskMb;
   const cpu = params.cpuPercent;
 
-  // Fetch egg via correct nested endpoint: /nests/{nestId}/eggs/{eggId}
   const { egg } = await getEggWithVariables(params.eggId);
 
   const dockerImage = egg.docker_image;
@@ -144,7 +176,6 @@ export async function createServer(params: {
     envVariables[v.attributes.env_variable] = v.attributes.default_value ?? "";
   }
 
-  // Get a free allocation from the node
   const allocationId = await getNodeAllocation(params.nodeId);
 
   const serverPayload: Record<string, any> = {

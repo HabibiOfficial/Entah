@@ -80,6 +80,7 @@ export const ListOrdersResponseItem = zod.object({
   status: zod.enum(["pending", "approved", "rejected"]),
   pterodactylServerId: zod.number().nullish(),
   pterodactylServerUuid: zod.string().nullish(),
+  pterodactylUserPassword: zod.string().nullish(),
   notes: zod.string().nullish(),
   createdAt: zod.date(),
   package: zod.object({
@@ -116,6 +117,7 @@ export const GetOrderResponse = zod.object({
   status: zod.enum(["pending", "approved", "rejected"]),
   pterodactylServerId: zod.number().nullish(),
   pterodactylServerUuid: zod.string().nullish(),
+  pterodactylUserPassword: zod.string().nullish(),
   notes: zod.string().nullish(),
   createdAt: zod.date(),
   package: zod.object({
@@ -226,6 +228,7 @@ export const AdminListOrdersResponseItem = zod.object({
   status: zod.enum(["pending", "approved", "rejected"]),
   pterodactylServerId: zod.number().nullish(),
   pterodactylServerUuid: zod.string().nullish(),
+  pterodactylUserPassword: zod.string().nullish(),
   notes: zod.string().nullish(),
   createdAt: zod.date(),
   package: zod.object({
@@ -262,6 +265,7 @@ export const AdminApproveOrderResponse = zod.object({
   status: zod.enum(["pending", "approved", "rejected"]),
   pterodactylServerId: zod.number().nullish(),
   pterodactylServerUuid: zod.string().nullish(),
+  pterodactylUserPassword: zod.string().nullish(),
   notes: zod.string().nullish(),
   createdAt: zod.date(),
   package: zod.object({
@@ -297,6 +301,7 @@ export const AdminRejectOrderResponse = zod.object({
   status: zod.enum(["pending", "approved", "rejected"]),
   pterodactylServerId: zod.number().nullish(),
   pterodactylServerUuid: zod.string().nullish(),
+  pterodactylUserPassword: zod.string().nullish(),
   notes: zod.string().nullish(),
   createdAt: zod.date(),
   package: zod.object({

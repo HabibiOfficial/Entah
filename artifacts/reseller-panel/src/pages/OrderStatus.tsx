@@ -3,7 +3,7 @@ import { useRoute, useLocation } from "wouter";
 import { useState } from "react";
 import { PageTransition } from "@/components/ui/PageTransition";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
-import { Search, ExternalLink, Clock, CheckCircle2, XCircle, Copy, Server, Calendar } from "lucide-react";
+import { Search, ExternalLink, Clock, CheckCircle2, XCircle, Copy, Server, Calendar, Eye, EyeOff } from "lucide-react";
 import { format } from "date-fns";
 import { id } from "date-fns/locale";
 import { cn } from "@/lib/utils";
@@ -14,6 +14,7 @@ export function OrderStatus() {
   const orderIdParam = params?.id ? parseInt(params.id, 10) : 0;
   const [, setLocation] = useLocation();
   const [searchInput, setSearchInput] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const { toast } = useToast();
 
   const { data: order, isLoading, isError } = useGetOrder(orderIdParam, {
@@ -27,11 +28,11 @@ export function OrderStatus() {
     }
   };
 
-  const copyToClipboard = (text: string) => {
+  const copyToClipboard = (text: string, label = "Teks") => {
     navigator.clipboard.writeText(text);
     toast({
-      title: "Tersalin",
-      description: "UUID telah disalin ke clipboard.",
+      title: "Tersalin!",
+      description: `${label} telah disalin ke clipboard.`,
     });
   };
 
@@ -165,28 +166,83 @@ export function OrderStatus() {
                       </div>
                       
                       {order.status === 'approved' && order.pterodactylServerUuid && (
-                        <div className="pt-4 mt-2 border-t border-white/10">
-                          <dt className="text-sm text-primary font-bold mb-2">Akses Pterodactyl</dt>
-                          <div className="bg-black/40 p-3 rounded-xl border border-white/10 flex items-center justify-between group">
-                            <code className="text-sm text-emerald-400 font-mono truncate mr-4">
-                              {order.pterodactylServerUuid}
-                            </code>
-                            <button 
-                              onClick={() => copyToClipboard(order.pterodactylServerUuid!)}
-                              className="text-muted-foreground hover:text-white p-2 rounded-lg bg-white/5 hover:bg-white/10 transition-colors"
-                              title="Copy UUID"
-                            >
-                              <Copy className="w-4 h-4" />
-                            </button>
+                        <div className="pt-4 mt-2 border-t border-white/10 space-y-3">
+                          <dt className="text-sm text-primary font-bold">Kredensial Login Panel</dt>
+                          
+                          {/* Email */}
+                          <div>
+                            <p className="text-xs text-muted-foreground mb-1">Email / Username</p>
+                            <div className="bg-black/40 p-3 rounded-xl border border-white/10 flex items-center justify-between">
+                              <code className="text-sm text-white font-mono truncate mr-2">{order.customerEmail}</code>
+                              <button
+                                onClick={() => copyToClipboard(order.customerEmail, "Email")}
+                                className="shrink-0 text-muted-foreground hover:text-white p-1.5 rounded-lg bg-white/5 hover:bg-white/10 transition-colors"
+                              >
+                                <Copy className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
                           </div>
-                          <a 
-                            href={`${import.meta.env.VITE_PTERODACTYL_URL || 'https://panel-private.habibimarket.dpdns.org'}/server/${order.pterodactylServerUuid.split('-')[0]}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="mt-3 w-full flex items-center justify-center gap-2 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 border border-emerald-500/30 py-3 rounded-xl font-bold transition-colors"
-                          >
-                            Buka Panel <ExternalLink className="w-4 h-4" />
-                          </a>
+
+                          {/* Password */}
+                          {order.pterodactylUserPassword && (
+                            <div>
+                              <p className="text-xs text-muted-foreground mb-1">Password</p>
+                              <div className="bg-black/40 p-3 rounded-xl border border-emerald-500/30 flex items-center justify-between">
+                                <code className="text-sm text-emerald-400 font-mono truncate mr-2 tracking-wider">
+                                  {showPassword ? order.pterodactylUserPassword : "•".repeat(order.pterodactylUserPassword.length)}
+                                </code>
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <button
+                                    onClick={() => setShowPassword(!showPassword)}
+                                    className="text-muted-foreground hover:text-white p-1.5 rounded-lg bg-white/5 hover:bg-white/10 transition-colors"
+                                    title={showPassword ? "Sembunyikan" : "Tampilkan"}
+                                  >
+                                    {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                                  </button>
+                                  <button
+                                    onClick={() => copyToClipboard(order.pterodactylUserPassword!, "Password")}
+                                    className="text-muted-foreground hover:text-white p-1.5 rounded-lg bg-white/5 hover:bg-white/10 transition-colors"
+                                  >
+                                    <Copy className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Server UUID */}
+                          <div>
+                            <p className="text-xs text-muted-foreground mb-1">Server UUID</p>
+                            <div className="bg-black/40 p-3 rounded-xl border border-white/10 flex items-center justify-between">
+                              <code className="text-xs text-zinc-400 font-mono truncate mr-2">{order.pterodactylServerUuid}</code>
+                              <button
+                                onClick={() => copyToClipboard(order.pterodactylServerUuid!, "UUID")}
+                                className="shrink-0 text-muted-foreground hover:text-white p-1.5 rounded-lg bg-white/5 hover:bg-white/10 transition-colors"
+                              >
+                                <Copy className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Buttons */}
+                          <div className="flex flex-col gap-2 pt-1">
+                            <a
+                              href={`https://panel-private.habibimarket.dpdns.org`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="w-full flex items-center justify-center gap-2 bg-primary/20 hover:bg-primary/30 text-primary border border-primary/30 py-3 rounded-xl font-bold transition-colors"
+                            >
+                              Login Panel <ExternalLink className="w-4 h-4" />
+                            </a>
+                            <a
+                              href={`https://panel-private.habibimarket.dpdns.org/server/${order.pterodactylServerUuid.split('-')[0]}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="w-full flex items-center justify-center gap-2 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 border border-emerald-500/30 py-3 rounded-xl font-bold transition-colors"
+                            >
+                              Buka Server <ExternalLink className="w-4 h-4" />
+                            </a>
+                          </div>
                         </div>
                       )}
                     </dl>

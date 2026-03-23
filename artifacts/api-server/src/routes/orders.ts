@@ -10,35 +10,39 @@ import {
 
 const router: IRouter = Router();
 
+const pkgFields = {
+  id: packagesTable.id,
+  name: packagesTable.name,
+  description: packagesTable.description,
+  ramMb: packagesTable.ramMb,
+  diskMb: packagesTable.diskMb,
+  cpuPercent: packagesTable.cpuPercent,
+  pricePerMonth: packagesTable.pricePerMonth,
+  isUnlimited: packagesTable.isUnlimited,
+  isActive: packagesTable.isActive,
+  eggId: packagesTable.eggId,
+  nodeId: packagesTable.nodeId,
+  createdAt: packagesTable.createdAt,
+};
+
+const orderFields = {
+  id: ordersTable.id,
+  packageId: ordersTable.packageId,
+  customerName: ordersTable.customerName,
+  customerEmail: ordersTable.customerEmail,
+  customerWhatsapp: ordersTable.customerWhatsapp,
+  serverName: ordersTable.serverName,
+  status: ordersTable.status,
+  pterodactylServerId: ordersTable.pterodactylServerId,
+  pterodactylServerUuid: ordersTable.pterodactylServerUuid,
+  pterodactylUserPassword: ordersTable.pterodactylUserPassword,
+  notes: ordersTable.notes,
+  createdAt: ordersTable.createdAt,
+};
+
 router.get("/orders", async (req, res): Promise<void> => {
   const orders = await db
-    .select({
-      id: ordersTable.id,
-      packageId: ordersTable.packageId,
-      customerName: ordersTable.customerName,
-      customerEmail: ordersTable.customerEmail,
-      customerWhatsapp: ordersTable.customerWhatsapp,
-      serverName: ordersTable.serverName,
-      status: ordersTable.status,
-      pterodactylServerId: ordersTable.pterodactylServerId,
-      pterodactylServerUuid: ordersTable.pterodactylServerUuid,
-      notes: ordersTable.notes,
-      createdAt: ordersTable.createdAt,
-      package: {
-        id: packagesTable.id,
-        name: packagesTable.name,
-        description: packagesTable.description,
-        ramMb: packagesTable.ramMb,
-        diskMb: packagesTable.diskMb,
-        cpuPercent: packagesTable.cpuPercent,
-        pricePerMonth: packagesTable.pricePerMonth,
-        isUnlimited: packagesTable.isUnlimited,
-        isActive: packagesTable.isActive,
-        eggId: packagesTable.eggId,
-        nodeId: packagesTable.nodeId,
-        createdAt: packagesTable.createdAt,
-      },
-    })
+    .select({ ...orderFields, package: pkgFields })
     .from(ordersTable)
     .innerJoin(packagesTable, eq(ordersTable.packageId, packagesTable.id))
     .orderBy(ordersTable.createdAt);
@@ -65,40 +69,11 @@ router.post("/orders", async (req, res): Promise<void> => {
 
   const [order] = await db
     .insert(ordersTable)
-    .values({
-      ...parsed.data,
-      status: "pending",
-    })
+    .values({ ...parsed.data, status: "pending" })
     .returning();
 
   const [fullOrder] = await db
-    .select({
-      id: ordersTable.id,
-      packageId: ordersTable.packageId,
-      customerName: ordersTable.customerName,
-      customerEmail: ordersTable.customerEmail,
-      customerWhatsapp: ordersTable.customerWhatsapp,
-      serverName: ordersTable.serverName,
-      status: ordersTable.status,
-      pterodactylServerId: ordersTable.pterodactylServerId,
-      pterodactylServerUuid: ordersTable.pterodactylServerUuid,
-      notes: ordersTable.notes,
-      createdAt: ordersTable.createdAt,
-      package: {
-        id: packagesTable.id,
-        name: packagesTable.name,
-        description: packagesTable.description,
-        ramMb: packagesTable.ramMb,
-        diskMb: packagesTable.diskMb,
-        cpuPercent: packagesTable.cpuPercent,
-        pricePerMonth: packagesTable.pricePerMonth,
-        isUnlimited: packagesTable.isUnlimited,
-        isActive: packagesTable.isActive,
-        eggId: packagesTable.eggId,
-        nodeId: packagesTable.nodeId,
-        createdAt: packagesTable.createdAt,
-      },
-    })
+    .select({ ...orderFields, package: pkgFields })
     .from(ordersTable)
     .innerJoin(packagesTable, eq(ordersTable.packageId, packagesTable.id))
     .where(eq(ordersTable.id, order.id));
@@ -114,33 +89,7 @@ router.get("/orders/:id", async (req, res): Promise<void> => {
   }
 
   const [order] = await db
-    .select({
-      id: ordersTable.id,
-      packageId: ordersTable.packageId,
-      customerName: ordersTable.customerName,
-      customerEmail: ordersTable.customerEmail,
-      customerWhatsapp: ordersTable.customerWhatsapp,
-      serverName: ordersTable.serverName,
-      status: ordersTable.status,
-      pterodactylServerId: ordersTable.pterodactylServerId,
-      pterodactylServerUuid: ordersTable.pterodactylServerUuid,
-      notes: ordersTable.notes,
-      createdAt: ordersTable.createdAt,
-      package: {
-        id: packagesTable.id,
-        name: packagesTable.name,
-        description: packagesTable.description,
-        ramMb: packagesTable.ramMb,
-        diskMb: packagesTable.diskMb,
-        cpuPercent: packagesTable.cpuPercent,
-        pricePerMonth: packagesTable.pricePerMonth,
-        isUnlimited: packagesTable.isUnlimited,
-        isActive: packagesTable.isActive,
-        eggId: packagesTable.eggId,
-        nodeId: packagesTable.nodeId,
-        createdAt: packagesTable.createdAt,
-      },
-    })
+    .select({ ...orderFields, package: pkgFields })
     .from(ordersTable)
     .innerJoin(packagesTable, eq(ordersTable.packageId, packagesTable.id))
     .where(eq(ordersTable.id, params.data.id));

@@ -440,6 +440,8 @@ components:
           type: ["integer", "null"]
         pterodactylServerUuid:
           type: ["string", "null"]
+        pterodactylUserPassword:
+          type: ["string", "null"]
         notes:
           type: ["string", "null"]
         createdAt:

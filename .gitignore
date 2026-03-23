@@ -47,3 +47,11 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+
+# Vercel
+.vercel/
+
+# Environment variables (jangan push ke GitHub!)
+.env
+.env.local
+.env.production

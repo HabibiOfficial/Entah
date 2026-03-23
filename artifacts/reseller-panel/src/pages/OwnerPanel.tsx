@@ -9,7 +9,8 @@ import {
   Lock, ArrowRight, ChevronDown, ChevronRight, Server, CheckCircle,
   Clock, XCircle, Shield, Package, Pencil, HardDrive, Cpu, MemoryStick,
   DollarSign, Infinity, CreditCard, QrCode, Smartphone, Building2, MessageCircle, Banknote, GripVertical,
-  Settings, Globe, Hash, Phone, Tag, FileText, Server as ServerIcon, AlertTriangle, CheckCircle2
+  Settings, Globe, Hash, Phone, Tag, FileText, Server as ServerIcon, AlertTriangle, CheckCircle2,
+  TrendingUp, BarChart2, Download
 } from "lucide-react";
 import { cn, formatRupiah } from "@/lib/utils";
 import { format } from "date-fns";
@@ -1801,7 +1802,7 @@ function PaymentSection({ token }: { token: string }) {
 
 // ── Owner Dashboard ───────────────────────────────────────────────────────────
 
-type Tab = "stats" | "admins" | "resellers" | "orders" | "packages" | "products" | "payment" | "app-settings";
+type Tab = "stats" | "admins" | "resellers" | "orders" | "penjualan" | "packages" | "products" | "payment" | "app-settings";
 
 function OwnerDashboard({ token, onLogout }: { token: string; onLogout: () => void }) {
   const [activeTab, setActiveTab] = useState<Tab>("stats");
@@ -1812,6 +1813,7 @@ function OwnerDashboard({ token, onLogout }: { token: string; onLogout: () => vo
     { id: "admins",        label: "Admin",       icon: Shield },
     { id: "resellers",     label: "Reseller",    icon: Users },
     { id: "orders",        label: "Pesanan",     icon: ShoppingBag },
+    { id: "penjualan",     label: "Penjualan",   icon: TrendingUp },
     { id: "packages",      label: "Paket",       icon: Package },
     { id: "products",      label: "Produk",      icon: Tag },
     { id: "payment",       label: "Pembayaran",  icon: CreditCard },
@@ -1864,6 +1866,7 @@ function OwnerDashboard({ token, onLogout }: { token: string; onLogout: () => vo
         {activeTab === "admins"       && <AdminsSection token={token} />}
         {activeTab === "resellers"    && <ResellersSection token={token} />}
         {activeTab === "orders"       && <OrdersSection token={token} />}
+        {activeTab === "penjualan"    && <PenjualanSection token={token} />}
         {activeTab === "packages"     && <PackagesSection token={token} />}
         {activeTab === "products"     && <ProductsSection token={token} />}
         {activeTab === "payment"      && <PaymentSection token={token} />}

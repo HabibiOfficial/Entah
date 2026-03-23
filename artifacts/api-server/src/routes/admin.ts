@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db, packagesTable, ordersTable, resellersTable } from "@workspace/db";
-import { eq, count, asc } from "drizzle-orm";
+import { eq, count, asc, desc, sql } from "drizzle-orm";
 import { hashPassword } from "../lib/auth";
 import {
   AdminListPackagesResponse,
@@ -105,8 +105,33 @@ router.get("/admin/orders", async (req, res): Promise<void> => {
     .select({ ...orderFields, package: pkgFields })
     .from(ordersTable)
     .innerJoin(packagesTable, eq(ordersTable.packageId, packagesTable.id))
-    .orderBy(ordersTable.createdAt);
+    .orderBy(desc(ordersTable.createdAt));
   res.json(AdminListOrdersResponse.parse(orders));
+});
+
+// Full orders endpoint with reseller info (no Zod schema constraint)
+router.get("/admin/orders-full", async (req, res): Promise<void> => {
+  const orders = await db
+    .select({
+      ...orderFields,
+      resellerId: ordersTable.resellerId,
+      resellerName: resellersTable.name,
+      resellerUsername: resellersTable.username,
+      package: pkgFields,
+    })
+    .from(ordersTable)
+    .innerJoin(packagesTable, eq(ordersTable.packageId, packagesTable.id))
+    .leftJoin(resellersTable, eq(ordersTable.resellerId, resellersTable.id))
+    .orderBy(desc(ordersTable.createdAt));
+  res.json(orders);
+});
+
+router.delete("/admin/orders/:id", async (req, res): Promise<void> => {
+  const id = parseInt(req.params.id);
+  if (isNaN(id)) { res.status(400).json({ error: "ID tidak valid" }); return; }
+  const deleted = await db.delete(ordersTable).where(eq(ordersTable.id, id)).returning();
+  if (deleted.length === 0) { res.status(404).json({ error: "Order tidak ditemukan" }); return; }
+  res.sendStatus(204);
 });
 
 router.post("/admin/orders/:id/approve", async (req, res): Promise<void> => {
@@ -203,23 +228,30 @@ router.post("/admin/orders/:id/reject", async (req, res): Promise<void> => {
 });
 
 router.get("/admin/stats", async (req, res): Promise<void> => {
-  const [totalOrders] = await db.select({ count: count() }).from(ordersTable);
-  const [pendingOrders] = await db.select({ count: count() }).from(ordersTable).where(eq(ordersTable.status, "pending"));
-  const [approvedOrders] = await db.select({ count: count() }).from(ordersTable).where(eq(ordersTable.status, "approved"));
-  const [rejectedOrders] = await db.select({ count: count() }).from(ordersTable).where(eq(ordersTable.status, "rejected"));
-  const [totalPackages] = await db.select({ count: count() }).from(packagesTable);
-  const [activePackages] = await db.select({ count: count() }).from(packagesTable).where(eq(packagesTable.isActive, true));
+  const [
+    [totalOrders], [pendingOrders], [approvedOrders], [rejectedOrders],
+    [totalPackages], [activePackages], [totalResellers], [activeResellers],
+  ] = await Promise.all([
+    db.select({ count: count() }).from(ordersTable),
+    db.select({ count: count() }).from(ordersTable).where(eq(ordersTable.status, "pending")),
+    db.select({ count: count() }).from(ordersTable).where(eq(ordersTable.status, "approved")),
+    db.select({ count: count() }).from(ordersTable).where(eq(ordersTable.status, "rejected")),
+    db.select({ count: count() }).from(packagesTable),
+    db.select({ count: count() }).from(packagesTable).where(eq(packagesTable.isActive, true)),
+    db.select({ count: count() }).from(resellersTable),
+    db.select({ count: count() }).from(resellersTable).where(eq(resellersTable.isActive, true)),
+  ]);
 
-  res.json(
-    AdminGetStatsResponse.parse({
-      totalOrders: totalOrders.count,
-      pendingOrders: pendingOrders.count,
-      approvedOrders: approvedOrders.count,
-      rejectedOrders: rejectedOrders.count,
-      totalPackages: totalPackages.count,
-      activePackages: activePackages.count,
-    })
-  );
+  res.json({
+    totalOrders: totalOrders.count,
+    pendingOrders: pendingOrders.count,
+    approvedOrders: approvedOrders.count,
+    rejectedOrders: rejectedOrders.count,
+    totalPackages: totalPackages.count,
+    activePackages: activePackages.count,
+    totalResellers: totalResellers.count,
+    activeResellers: activeResellers.count,
+  });
 });
 
 router.get("/admin/pterodactyl/nodes", async (req, res): Promise<void> => {

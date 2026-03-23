@@ -20,7 +20,6 @@ export function Navbar() {
     { href: "/", label: "Beranda", icon: Server },
     { href: "/servers", label: "Server Saya", icon: HardDriveDownload },
     { href: "/status", label: "Cek Pesanan", icon: Search },
-    { href: "/admin", label: "Admin Panel", icon: LayoutDashboard },
   ];
 
   const navLinks = reseller ? resellerLinks : baseLinks;

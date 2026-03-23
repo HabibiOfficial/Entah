@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db, packagesTable, ordersTable } from "@workspace/db";
-import { eq, count } from "drizzle-orm";
+import { eq, count, asc } from "drizzle-orm";
 import {
   AdminListPackagesResponse,
   AdminCreatePackageBody,
@@ -54,7 +54,7 @@ const orderWithPackageQuery = (db: any) =>
     .innerJoin(packagesTable, eq(ordersTable.packageId, packagesTable.id));
 
 router.get("/admin/packages", async (req, res): Promise<void> => {
-  const packages = await db.select().from(packagesTable).orderBy(packagesTable.pricePerMonth);
+  const packages = await db.select().from(packagesTable).orderBy(asc(packagesTable.isUnlimited), asc(packagesTable.ramMb));
   res.json(AdminListPackagesResponse.parse(packages));
 });
 

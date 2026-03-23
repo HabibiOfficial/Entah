@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db, packagesTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { eq, asc } from "drizzle-orm";
 import {
   ListPackagesResponse,
   GetPackageParams,
@@ -14,7 +14,7 @@ router.get("/packages", async (req, res): Promise<void> => {
     .select()
     .from(packagesTable)
     .where(eq(packagesTable.isActive, true))
-    .orderBy(packagesTable.pricePerMonth);
+    .orderBy(asc(packagesTable.isUnlimited), asc(packagesTable.ramMb));
   res.json(ListPackagesResponse.parse(packages));
 });
 

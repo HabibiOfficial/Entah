@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { format } from "date-fns";
 import { id } from "date-fns/locale";
-import { Check, X, Server, Loader2, Trash2, Copy, Eye, EyeOff, Search, RefreshCw, ExternalLink, ChevronDown, Filter, Plus } from "lucide-react";
+import { AlertCircle, Server, Loader2, Trash2, Copy, Eye, EyeOff, Search, RefreshCw, ExternalLink, ChevronDown, Filter, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { CreateServerModal } from "@/components/ui/CreateServerModal";
@@ -75,28 +75,6 @@ export function OrdersTab({ token }: OrdersTabProps) {
   }, []);
 
   useEffect(() => { load(); }, [load]);
-
-  const approve = async (order: AdminOrder) => {
-    setLoadingId(order.id);
-    try {
-      await apiCall(`/admin/orders/${order.id}/approve`, { method: "POST" });
-      toast({ title: "Berhasil!", description: "Pesanan disetujui & server dibuat." });
-      load();
-    } catch (err: any) {
-      toast({ title: "Gagal approve", description: err.message, variant: "destructive" });
-    } finally { setLoadingId(null); }
-  };
-
-  const reject = async (order: AdminOrder) => {
-    setLoadingId(order.id);
-    try {
-      await apiCall(`/admin/orders/${order.id}/reject`, { method: "POST" });
-      toast({ title: "Berhasil", description: "Pesanan ditolak." });
-      load();
-    } catch (err: any) {
-      toast({ title: "Gagal reject", description: err.message, variant: "destructive" });
-    } finally { setLoadingId(null); }
-  };
 
   const remove = async (order: AdminOrder) => {
     if (!confirm(`Hapus pesanan #${order.id} (${order.serverName})? Tindakan ini tidak bisa dibatalkan.`)) return;
@@ -237,25 +215,11 @@ export function OrdersTab({ token }: OrdersTabProps) {
                     {format(new Date(order.createdAt), "d MMM yy", { locale: id })}
                   </span>
 
-                  {/* Quick actions for pending */}
+                  {/* Pending notice — hanya Owner yang bisa setujui */}
                   {order.status === "pending" && (
-                    <div className="flex gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
-                      <button
-                        onClick={() => approve(order)}
-                        disabled={isLoaded}
-                        className="p-1.5 rounded-lg bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30 transition-colors disabled:opacity-50"
-                        title="Setujui"
-                      >
-                        {isLoaded ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
-                      </button>
-                      <button
-                        onClick={() => reject(order)}
-                        disabled={isLoaded}
-                        className="p-1.5 rounded-lg bg-red-500/20 text-red-400 hover:bg-red-500/30 transition-colors disabled:opacity-50"
-                        title="Tolak"
-                      >
-                        {isLoaded ? <Loader2 className="w-4 h-4 animate-spin" /> : <X className="w-4 h-4" />}
-                      </button>
+                    <div className="flex items-center gap-1 shrink-0 px-2 py-1 rounded-lg bg-amber-500/10 border border-amber-500/20" title="Menunggu persetujuan Owner">
+                      <AlertCircle className="w-3.5 h-3.5 text-amber-400" />
+                      <span className="text-xs text-amber-400 hidden sm:inline font-medium">Tunggu Owner</span>
                     </div>
                   )}
 
@@ -356,24 +320,10 @@ export function OrdersTab({ token }: OrdersTabProps) {
                     {/* Action buttons */}
                     <div className="flex gap-2 flex-wrap pt-1 border-t border-white/5">
                       {order.status === "pending" && (
-                        <>
-                          <button
-                            onClick={() => approve(order)}
-                            disabled={isLoaded}
-                            className="flex items-center gap-2 px-4 py-2 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 border border-emerald-500/30 rounded-xl text-sm font-medium transition-all disabled:opacity-50"
-                          >
-                            {isLoaded ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
-                            Setujui & Buat Server
-                          </button>
-                          <button
-                            onClick={() => reject(order)}
-                            disabled={isLoaded}
-                            className="flex items-center gap-2 px-4 py-2 bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/30 rounded-xl text-sm font-medium transition-all disabled:opacity-50"
-                          >
-                            {isLoaded ? <Loader2 className="w-4 h-4 animate-spin" /> : <X className="w-4 h-4" />}
-                            Tolak
-                          </button>
-                        </>
+                        <div className="flex items-center gap-2 px-4 py-2 bg-amber-500/10 border border-amber-500/20 rounded-xl text-sm text-amber-400">
+                          <AlertCircle className="w-4 h-4 shrink-0" />
+                          <span>Persetujuan pesanan ini hanya bisa dilakukan oleh <strong>Owner</strong>. Pesanan masih menunggu.</span>
+                        </div>
                       )}
                       <button
                         onClick={() => remove(order)}

@@ -10,10 +10,6 @@ import {
   AdminUpdatePackageBody,
   AdminUpdatePackageResponse,
   AdminDeletePackageParams,
-  AdminApproveOrderParams,
-  AdminApproveOrderResponse,
-  AdminRejectOrderParams,
-  AdminRejectOrderResponse,
 } from "@workspace/api-zod";
 import { listNodes, listAllEggs, getOrCreateUser, createServer } from "../lib/pterodactyl";
 
@@ -124,72 +120,12 @@ router.delete("/admin/orders/:id", async (req, res): Promise<void> => {
   res.sendStatus(204);
 });
 
-router.post("/admin/orders/:id/approve", async (req, res): Promise<void> => {
-  const params = AdminApproveOrderParams.safeParse(req.params);
-  if (!params.success) { res.status(400).json({ error: params.error.message }); return; }
-
-  const [order] = await db
-    .select({ id: ordersTable.id, status: ordersTable.status, customerEmail: ordersTable.customerEmail, customerName: ordersTable.customerName, serverName: ordersTable.serverName, package: pkgFields })
-    .from(ordersTable)
-    .innerJoin(packagesTable, eq(ordersTable.packageId, packagesTable.id))
-    .where(eq(ordersTable.id, params.data.id));
-
-  if (!order) { res.status(404).json({ error: "Order tidak ditemukan" }); return; }
-  if (order.status !== "pending") { res.status(400).json({ error: "Order sudah diproses" }); return; }
-
-  const pkg = order.package;
-  if (!pkg.eggId || !pkg.nodeId) {
-    res.status(400).json({ error: "Paket belum dikonfigurasi egg/node Pterodactyl." });
-    return;
-  }
-
-  try {
-    const { user: pteroUser, password } = await getOrCreateUser(order.customerEmail, order.customerName);
-    const server = await createServer({
-      name: order.serverName,
-      userId: pteroUser.id,
-      eggId: pkg.eggId,
-      nodeId: pkg.nodeId,
-      ramMb: pkg.ramMb,
-      diskMb: pkg.diskMb,
-      cpuPercent: pkg.cpuPercent,
-      isUnlimited: pkg.isUnlimited,
-    });
-
-    await db.update(ordersTable).set({
-      status: "approved",
-      pterodactylServerId: server.id,
-      pterodactylServerUuid: server.uuid,
-      pterodactylUserPassword: password,
-    }).where(eq(ordersTable.id, params.data.id));
-
-    const [fullOrder] = await db
-      .select({ id: ordersTable.id, status: ordersTable.status, pterodactylServerId: ordersTable.pterodactylServerId, pterodactylServerUuid: ordersTable.pterodactylServerUuid, pterodactylUserPassword: ordersTable.pterodactylUserPassword, package: pkgFields, customerName: ordersTable.customerName, customerEmail: ordersTable.customerEmail, serverName: ordersTable.serverName })
-      .from(ordersTable)
-      .innerJoin(packagesTable, eq(ordersTable.packageId, packagesTable.id))
-      .where(eq(ordersTable.id, params.data.id));
-
-    res.json(AdminApproveOrderResponse.parse(fullOrder));
-  } catch (err: any) {
-    req.log.error({ err }, "Failed to create Pterodactyl server");
-    res.status(400).json({ error: err.message });
-  }
+router.post("/admin/orders/:id/approve", (_req, res): void => {
+  res.status(403).json({ error: "Hanya Owner yang berhak menyetujui pesanan. Silakan hubungi Owner." });
 });
 
-router.post("/admin/orders/:id/reject", async (req, res): Promise<void> => {
-  const params = AdminRejectOrderParams.safeParse(req.params);
-  if (!params.success) { res.status(400).json({ error: params.error.message }); return; }
-
-  const [updated] = await db.update(ordersTable).set({ status: "rejected" }).where(eq(ordersTable.id, params.data.id)).returning();
-  if (!updated) { res.status(404).json({ error: "Order tidak ditemukan" }); return; }
-
-  const [fullOrder] = await db
-    .select({ id: ordersTable.id, status: ordersTable.status, pterodactylServerId: ordersTable.pterodactylServerId, pterodactylServerUuid: ordersTable.pterodactylServerUuid, pterodactylUserPassword: ordersTable.pterodactylUserPassword, package: pkgFields, customerName: ordersTable.customerName, customerEmail: ordersTable.customerEmail, serverName: ordersTable.serverName })
-    .from(ordersTable)
-    .innerJoin(packagesTable, eq(ordersTable.packageId, packagesTable.id))
-    .where(eq(ordersTable.id, updated.id));
-
-  res.json(AdminRejectOrderResponse.parse(fullOrder));
+router.post("/admin/orders/:id/reject", (_req, res): void => {
+  res.status(403).json({ error: "Hanya Owner yang berhak menolak pesanan. Silakan hubungi Owner." });
 });
 
 // ── Create order directly (admin) ────────────────────────────

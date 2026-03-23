@@ -1,10 +1,36 @@
 import { logger } from "./logger";
+import { db, settingsTable } from "@workspace/db";
+import { eq } from "drizzle-orm";
 
-const PTERODACTYL_URL = process.env.PTERODACTYL_URL!;
 const PTERODACTYL_API_KEY = process.env.PTERODACTYL_API_KEY!;
 
+async function getSetting(key: string): Promise<string | null> {
+  try {
+    const [row] = await db.select().from(settingsTable).where(eq(settingsTable.key, key)).limit(1);
+    return row?.value ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function getPterodactylUrl(): Promise<string> {
+  const fromDb = await getSetting("pterodactyl_url");
+  return (fromDb || process.env.PTERODACTYL_URL || "").replace(/\/$/, "");
+}
+
+export async function getDefaultEggId(): Promise<number> {
+  const fromDb = await getSetting("default_egg_id");
+  return fromDb ? parseInt(fromDb) : 15;
+}
+
+export async function getDefaultNodeId(): Promise<number> {
+  const fromDb = await getSetting("default_node_id");
+  return fromDb ? parseInt(fromDb) : 2;
+}
+
 async function pterodactylRequest(path: string, options: RequestInit = {}) {
-  const url = `${PTERODACTYL_URL}/api/application${path}`;
+  const baseUrl = await getPterodactylUrl();
+  const url = `${baseUrl}/api/application${path}`;
   const response = await fetch(url, {
     ...options,
     headers: {
@@ -138,7 +164,6 @@ export async function getOrCreateUser(email: string, customerName: string): Prom
   const existing = users.find((u: any) => u.attributes.email === email);
 
   if (existing) {
-    // Update password so customer gets fresh credentials
     await updateUserPassword(existing.attributes.id, password);
     return { user: existing.attributes, password };
   }

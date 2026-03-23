@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { db, adminsTable, resellersTable, ordersTable, packagesTable, paymentMethodsTable } from "@workspace/db";
+import { db, adminsTable, resellersTable, ordersTable, packagesTable, paymentMethodsTable, settingsTable } from "@workspace/db";
 import { eq, count, asc, desc } from "drizzle-orm";
 import { hashPassword, verifyPassword } from "../lib/auth";
 import { requireOwnerAuth } from "../lib/adminAuth";
@@ -440,6 +440,43 @@ router.delete("/owner/payment-settings/:id", async (req, res): Promise<void> => 
   if (isNaN(id)) { res.status(400).json({ error: "ID tidak valid." }); return; }
   await db.delete(paymentMethodsTable).where(eq(paymentMethodsTable.id, id));
   res.json({ message: "Metode pembayaran dihapus." });
+});
+
+// ── Server & App Settings ──────────────────────────────────────────────────────
+
+const ALLOWED_SETTINGS = [
+  "pterodactyl_url",
+  "default_egg_id",
+  "default_node_id",
+  "whatsapp_number",
+  "site_name",
+  "site_tagline",
+];
+
+router.get("/owner/app-settings", async (req, res): Promise<void> => {
+  const rows = await db.select().from(settingsTable);
+  const result: Record<string, string | null> = {};
+  for (const key of ALLOWED_SETTINGS) {
+    const row = rows.find((r) => r.key === key);
+    result[key] = row?.value ?? null;
+  }
+  res.json(result);
+});
+
+router.patch("/owner/app-settings", async (req, res): Promise<void> => {
+  const updates = req.body as Record<string, string | null>;
+  const saved: Record<string, string | null> = {};
+  for (const [key, value] of Object.entries(updates)) {
+    if (!ALLOWED_SETTINGS.includes(key)) continue;
+    const existing = await db.select().from(settingsTable).where(eq(settingsTable.key, key)).limit(1);
+    if (existing.length > 0) {
+      await db.update(settingsTable).set({ value: value ?? null, updatedAt: new Date() }).where(eq(settingsTable.key, key));
+    } else {
+      await db.insert(settingsTable).values({ key, value: value ?? null });
+    }
+    saved[key] = value ?? null;
+  }
+  res.json({ message: "Pengaturan disimpan.", saved });
 });
 
 // ── Reset admin password ───────────────────────────────────────────────────────

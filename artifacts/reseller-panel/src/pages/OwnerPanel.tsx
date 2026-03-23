@@ -8,7 +8,8 @@ import {
   Plus, Trash2, ToggleLeft, ToggleRight, X, Eye, EyeOff, RefreshCw,
   Lock, ArrowRight, ChevronDown, ChevronRight, Server, CheckCircle,
   Clock, XCircle, Shield, Package, Pencil, HardDrive, Cpu, MemoryStick,
-  DollarSign, Infinity, CreditCard, QrCode, Smartphone, Building2, MessageCircle, Banknote, GripVertical
+  DollarSign, Infinity, CreditCard, QrCode, Smartphone, Building2, MessageCircle, Banknote, GripVertical,
+  Settings, Globe, Hash, Phone, Tag, FileText, Server as ServerIcon, AlertTriangle, CheckCircle2
 } from "lucide-react";
 import { cn, formatRupiah } from "@/lib/utils";
 import { format } from "date-fns";
@@ -1091,6 +1092,125 @@ function PackagesSection({ token }: { token: string }) {
   );
 }
 
+// ── Settings Section ──────────────────────────────────────────────────────────
+
+interface AppSettings {
+  pterodactyl_url: string | null;
+  default_egg_id: string | null;
+  default_node_id: string | null;
+  whatsapp_number: string | null;
+  site_name: string | null;
+  site_tagline: string | null;
+}
+
+const SETTINGS_FIELDS: { key: keyof AppSettings; label: string; placeholder: string; Icon: any; hint?: string }[] = [
+  { key: "pterodactyl_url",  label: "URL Panel Pterodactyl", placeholder: "https://panel.example.com",    Icon: Globe,       hint: "URL panel Pterodactyl kamu. Ini digunakan untuk membuat server otomatis." },
+  { key: "default_egg_id",   label: "Default Egg ID",        placeholder: "15",                           Icon: Hash,        hint: "ID egg default untuk server baru (bisa di-override per paket)." },
+  { key: "default_node_id",  label: "Default Node ID",       placeholder: "2",                            Icon: ServerIcon,  hint: "ID node/server default untuk server baru (bisa di-override per paket)." },
+  { key: "whatsapp_number",  label: "Nomor WhatsApp",        placeholder: "6281234567890",                Icon: Phone,       hint: "Nomor WA tanpa '+' dan spasi. Misal: 6281234567890" },
+  { key: "site_name",        label: "Nama Situs",            placeholder: "HabibiHost",                   Icon: Tag         },
+  { key: "site_tagline",     label: "Tagline Situs",         placeholder: "Server Game & VPS Performa Tinggi", Icon: FileText },
+];
+
+function SettingsSection({ token }: { token: string }) {
+  const api = makeApi(token);
+  const { toast } = useToast();
+  const [form, setForm] = useState<AppSettings>({ pterodactyl_url: "", default_egg_id: "", default_node_id: "", whatsapp_number: "", site_name: "", site_tagline: "" });
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const data = await api("/owner/app-settings");
+      setForm({
+        pterodactyl_url: data.pterodactyl_url || "",
+        default_egg_id: data.default_egg_id || "",
+        default_node_id: data.default_node_id || "",
+        whatsapp_number: data.whatsapp_number || "",
+        site_name: data.site_name || "",
+        site_tagline: data.site_tagline || "",
+      });
+    } catch (e: any) { toast({ title: "Gagal memuat", description: e.message, variant: "destructive" }); }
+    finally { setIsLoading(false); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const save = async () => {
+    setIsSaving(true);
+    try {
+      const body: Record<string, string | null> = {};
+      for (const [k, v] of Object.entries(form)) body[k] = (v as string).trim() || null;
+      await api("/owner/app-settings", { method: "PATCH", body: JSON.stringify(body) });
+      setSavedAt(new Date().toLocaleTimeString("id-ID"));
+      toast({ title: "Pengaturan disimpan!", description: "Perubahan akan aktif mulai sekarang." });
+    } catch (e: any) { toast({ title: "Gagal simpan", description: e.message, variant: "destructive" }); }
+    finally { setIsSaving(false); }
+  };
+
+  const setF = (key: keyof AppSettings, val: string) => setForm((f) => ({ ...f, [key]: val }));
+
+  const inputCls = "w-full px-4 py-2.5 bg-black/30 border border-white/10 rounded-xl text-white text-sm placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-amber-400/40 focus:border-amber-400 transition-all";
+
+  if (isLoading) return <LoadingSpinner />;
+
+  return (
+    <div className="space-y-6 max-w-2xl">
+      <div>
+        <h2 className="text-xl font-bold text-white">Pengaturan Server & Aplikasi</h2>
+        <p className="text-sm text-muted-foreground mt-1">Konfigurasi URL Pterodactyl, default node/egg, nomor WhatsApp, dll. Berguna saat pindah server atau kena DDoS.</p>
+      </div>
+
+      <div className="glass-card rounded-2xl p-6 border border-white/8 space-y-5">
+        <div className="flex items-center gap-2 pb-2 border-b border-white/8">
+          <Settings className="w-4 h-4 text-amber-400" />
+          <h3 className="font-bold text-white text-sm">Konfigurasi</h3>
+        </div>
+
+        {SETTINGS_FIELDS.map(({ key, label, placeholder, Icon, hint }) => (
+          <div key={key}>
+            <label className="flex items-center gap-1.5 text-xs text-zinc-400 mb-1.5 font-medium">
+              <Icon className="w-3.5 h-3.5" /> {label}
+            </label>
+            <input
+              value={form[key] ?? ""}
+              onChange={(e) => setF(key, e.target.value)}
+              placeholder={placeholder}
+              className={inputCls}
+            />
+            {hint && <p className="text-xs text-zinc-600 mt-1">{hint}</p>}
+          </div>
+        ))}
+
+        <div className="flex items-center gap-3 pt-2">
+          <button onClick={save} disabled={isSaving}
+            className="px-6 py-2.5 bg-amber-400 hover:bg-amber-400/90 text-black rounded-xl text-sm font-bold transition-all disabled:opacity-60">
+            {isSaving ? "Menyimpan..." : "Simpan Pengaturan"}
+          </button>
+          {savedAt && (
+            <span className="flex items-center gap-1.5 text-xs text-emerald-400">
+              <CheckCircle2 className="w-3.5 h-3.5" /> Disimpan pukul {savedAt}
+            </span>
+          )}
+        </div>
+      </div>
+
+      <div className="p-4 rounded-xl bg-amber-400/10 border border-amber-400/20 space-y-2">
+        <div className="flex items-center gap-2 text-amber-400 font-semibold text-sm">
+          <AlertTriangle className="w-4 h-4" /> Cara Pakai
+        </div>
+        <ul className="text-xs text-zinc-400 space-y-1.5 list-disc list-inside">
+          <li>Jika panel Pterodactyl kena DDoS atau pindah domain, cukup update <strong className="text-white">URL Panel Pterodactyl</strong> di sini — semua pembuatan server otomatis akan pakai URL baru.</li>
+          <li><strong className="text-white">Egg ID</strong> dan <strong className="text-white">Node ID</strong> bisa di-override per paket di tab Paket.</li>
+          <li>API Key Pterodactyl diset lewat environment variable <code className="bg-black/30 px-1 rounded text-amber-300">PTERODACTYL_API_KEY</code> — tidak disimpan di sini demi keamanan.</li>
+          <li>Deploy ke Vercel? Set semua environment variable di dashboard Vercel, lalu update URL di sini setelah deploy.</li>
+        </ul>
+      </div>
+    </div>
+  );
+}
+
 // ── Payment Section ───────────────────────────────────────────────────────────
 
 const PAYMENT_TYPE_CONFIG: Record<string, { label: string; Icon: any; color: string }> = {
@@ -1286,19 +1406,20 @@ function PaymentSection({ token }: { token: string }) {
 
 // ── Owner Dashboard ───────────────────────────────────────────────────────────
 
-type Tab = "stats" | "admins" | "resellers" | "orders" | "packages" | "payment";
+type Tab = "stats" | "admins" | "resellers" | "orders" | "packages" | "payment" | "app-settings";
 
 function OwnerDashboard({ token, onLogout }: { token: string; onLogout: () => void }) {
   const [activeTab, setActiveTab] = useState<Tab>("stats");
   const [, setLocation] = useLocation();
 
   const tabs: { id: Tab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-    { id: "stats",     label: "Dashboard",  icon: LayoutDashboard },
-    { id: "admins",    label: "Admin",      icon: Shield },
-    { id: "resellers", label: "Reseller",   icon: Users },
-    { id: "orders",    label: "Pesanan",    icon: ShoppingBag },
-    { id: "packages",  label: "Paket",      icon: Package },
-    { id: "payment",   label: "Pembayaran", icon: CreditCard },
+    { id: "stats",         label: "Dashboard",   icon: LayoutDashboard },
+    { id: "admins",        label: "Admin",       icon: Shield },
+    { id: "resellers",     label: "Reseller",    icon: Users },
+    { id: "orders",        label: "Pesanan",     icon: ShoppingBag },
+    { id: "packages",      label: "Paket",       icon: Package },
+    { id: "payment",       label: "Pembayaran",  icon: CreditCard },
+    { id: "app-settings",  label: "Pengaturan",  icon: Settings },
   ];
 
   const handleLogout = () => {
@@ -1343,12 +1464,13 @@ function OwnerDashboard({ token, onLogout }: { token: string; onLogout: () => vo
       </div>
 
       <div className="min-h-[50vh]">
-        {activeTab === "stats"     && <StatsSection token={token} />}
-        {activeTab === "admins"    && <AdminsSection token={token} />}
-        {activeTab === "resellers" && <ResellersSection token={token} />}
-        {activeTab === "orders"    && <OrdersSection token={token} />}
-        {activeTab === "packages"  && <PackagesSection token={token} />}
-        {activeTab === "payment"   && <PaymentSection token={token} />}
+        {activeTab === "stats"        && <StatsSection token={token} />}
+        {activeTab === "admins"       && <AdminsSection token={token} />}
+        {activeTab === "resellers"    && <ResellersSection token={token} />}
+        {activeTab === "orders"       && <OrdersSection token={token} />}
+        {activeTab === "packages"     && <PackagesSection token={token} />}
+        {activeTab === "payment"      && <PaymentSection token={token} />}
+        {activeTab === "app-settings" && <SettingsSection token={token} />}
       </div>
     </PageTransition>
   );

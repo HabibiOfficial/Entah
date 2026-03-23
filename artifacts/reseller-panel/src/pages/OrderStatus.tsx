@@ -3,7 +3,7 @@ import { useRoute, useLocation } from "wouter";
 import { useState } from "react";
 import { PageTransition } from "@/components/ui/PageTransition";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
-import { Search, ExternalLink, Clock, CheckCircle2, XCircle, Copy, Server, Calendar, Eye, EyeOff } from "lucide-react";
+import { Search, ExternalLink, Clock, CheckCircle2, XCircle, Copy, Server, Calendar, Eye, EyeOff, X, Home } from "lucide-react";
 import { format } from "date-fns";
 import { id } from "date-fns/locale";
 import { cn } from "@/lib/utils";
@@ -101,7 +101,16 @@ export function OrderStatus() {
               <p className="text-muted-foreground">Pastikan ID Pesanan yang Anda masukkan benar.</p>
             </div>
           ) : (
-            <div className="glass-panel p-1 rounded-3xl overflow-hidden">
+            <div className="glass-panel p-1 rounded-3xl overflow-hidden relative">
+              {/* Tombol Tutup (X) pojok kanan atas */}
+              <button
+                onClick={() => setLocation("/")}
+                className="absolute top-4 right-4 z-10 w-9 h-9 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-zinc-400 hover:text-white transition-all"
+                title="Tutup"
+              >
+                <X className="w-4 h-4" />
+              </button>
+
               {/* Status Header */}
               <div className={cn("p-8 md:p-12 text-center relative overflow-hidden", statusConfig[order.status].bg)}>
                 <div className="relative z-10">
@@ -224,6 +233,20 @@ export function OrderStatus() {
                             </div>
                           </div>
 
+                          {/* Panel URL */}
+                          <div>
+                            <p className="text-xs text-muted-foreground mb-1">URL Panel</p>
+                            <div className="bg-black/40 p-3 rounded-xl border border-white/10 flex items-center justify-between">
+                              <code className="text-sm text-blue-400 font-mono truncate mr-2">panel-private.habibimarket.dpdns.org</code>
+                              <button
+                                onClick={() => copyToClipboard("https://panel-private.habibimarket.dpdns.org", "URL Panel")}
+                                className="shrink-0 text-muted-foreground hover:text-white p-1.5 rounded-lg bg-white/5 hover:bg-white/10 transition-colors"
+                              >
+                                <Copy className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+
                           {/* Buttons */}
                           <div className="flex flex-col gap-2 pt-1">
                             <a
@@ -242,6 +265,12 @@ export function OrderStatus() {
                             >
                               Buka Server <ExternalLink className="w-4 h-4" />
                             </a>
+                            <button
+                              onClick={() => setLocation("/")}
+                              className="w-full flex items-center justify-center gap-2 bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white border border-white/10 py-3 rounded-xl font-medium transition-colors mt-1"
+                            >
+                              <X className="w-4 h-4" /> Tutup & Kembali ke Beranda
+                            </button>
                           </div>
                         </div>
                       )}

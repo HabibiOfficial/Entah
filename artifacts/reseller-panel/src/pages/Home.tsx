@@ -168,7 +168,7 @@ export function Home() {
                           : "bg-white/10 text-white hover:bg-primary hover:text-background"
                       )}
                     >
-                      {reseller ? "Pesan Sekarang" : "Login untuk Memesan"}
+                      {reseller ? "Buat Server" : "Login untuk Memesan"}
                     </button>
                   </div>
                 </div>

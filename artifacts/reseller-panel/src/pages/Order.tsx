@@ -259,7 +259,7 @@ export function Order() {
                       Membuat Server... (mohon tunggu)
                     </>
                   ) : (
-                    "Buat Pesanan & Aktifkan Server"
+                    "Buat Server"
                   )}
                 </button>
               </div>

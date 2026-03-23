@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db, adminsTable, resellersTable, ordersTable, packagesTable, paymentMethodsTable, settingsTable } from "@workspace/db";
-import { eq, count, asc, desc } from "drizzle-orm";
+import { eq, count, asc, desc, sum, sql } from "drizzle-orm";
 import { hashPassword, verifyPassword } from "../lib/auth";
 import { requireOwnerAuth } from "../lib/adminAuth";
 import { getOrCreateUser, createServer } from "../lib/pterodactyl";
@@ -194,6 +194,65 @@ router.get("/owner/orders", async (req, res): Promise<void> => {
     .leftJoin(adminsTable, eq(resellersTable.adminId, adminsTable.id))
     .orderBy(desc(ordersTable.createdAt));
   res.json(orders);
+});
+
+// ── Sales Report ──────────────────────────────────────────────────────────────
+
+router.get("/owner/sales-report", async (req, res): Promise<void> => {
+  const now = new Date();
+  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+  // Approved orders with package price info
+  const sales = await db
+    .select({
+      id: ordersTable.id,
+      customerName: ordersTable.customerName,
+      customerEmail: ordersTable.customerEmail,
+      customerWhatsapp: ordersTable.customerWhatsapp,
+      serverName: ordersTable.serverName,
+      packageId: ordersTable.packageId,
+      packageName: packagesTable.name,
+      packagePrice: packagesTable.pricePerMonth,
+      resellerId: ordersTable.resellerId,
+      resellerName: resellersTable.name,
+      resellerUsername: resellersTable.username,
+      adminName: adminsTable.name,
+      notes: ordersTable.notes,
+      createdAt: ordersTable.createdAt,
+    })
+    .from(ordersTable)
+    .innerJoin(packagesTable, eq(ordersTable.packageId, packagesTable.id))
+    .leftJoin(resellersTable, eq(ordersTable.resellerId, resellersTable.id))
+    .leftJoin(adminsTable, eq(resellersTable.adminId, adminsTable.id))
+    .where(eq(ordersTable.status, "approved"))
+    .orderBy(desc(ordersTable.createdAt));
+
+  // Summary stats
+  const allApproved = sales;
+  const monthSales = sales.filter((s) => new Date(s.createdAt) >= startOfMonth);
+  const totalRevenue = allApproved.reduce((acc, s) => acc + (s.packagePrice ?? 0), 0);
+  const monthRevenue = monthSales.reduce((acc, s) => acc + (s.packagePrice ?? 0), 0);
+
+  // Top packages
+  const pkgMap: Record<string, { name: string; count: number; revenue: number }> = {};
+  for (const s of allApproved) {
+    const key = s.packageName ?? "Unknown";
+    if (!pkgMap[key]) pkgMap[key] = { name: key, count: 0, revenue: 0 };
+    pkgMap[key].count++;
+    pkgMap[key].revenue += s.packagePrice ?? 0;
+  }
+  const topPackages = Object.values(pkgMap).sort((a, b) => b.revenue - a.revenue).slice(0, 5);
+
+  res.json({
+    summary: {
+      totalRevenue,
+      monthRevenue,
+      totalApproved: allApproved.length,
+      monthApproved: monthSales.length,
+    },
+    topPackages,
+    sales,
+  });
 });
 
 // ── Create order directly (owner) ────────────────────────────────────────────

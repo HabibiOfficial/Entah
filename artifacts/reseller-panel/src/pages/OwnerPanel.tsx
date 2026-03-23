@@ -1092,6 +1092,198 @@ function PackagesSection({ token }: { token: string }) {
   );
 }
 
+// ── Sales Section ─────────────────────────────────────────────────────────────
+
+interface SaleItem {
+  id: number;
+  customerName: string;
+  customerEmail: string;
+  customerWhatsapp?: string | null;
+  serverName: string;
+  packageName: string;
+  packagePrice: number;
+  resellerName?: string | null;
+  resellerUsername?: string | null;
+  adminName?: string | null;
+  notes?: string | null;
+  createdAt: string;
+}
+
+interface SalesReport {
+  summary: { totalRevenue: number; monthRevenue: number; totalApproved: number; monthApproved: number };
+  topPackages: { name: string; count: number; revenue: number }[];
+  sales: SaleItem[];
+}
+
+function PenjualanSection({ token }: { token: string }) {
+  const api = makeApi(token);
+  const { toast } = useToast();
+  const [report, setReport] = useState<SalesReport | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [search, setSearch] = useState("");
+
+  const load = useCallback(async () => {
+    setIsLoading(true);
+    try { setReport(await api("/owner/sales-report")); }
+    catch (e: any) { toast({ title: "Gagal memuat", description: e.message, variant: "destructive" }); }
+    finally { setIsLoading(false); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const exportCsv = () => {
+    if (!report) return;
+    const rows = [
+      ["No", "Tanggal", "Nama Customer", "Email", "WA", "Paket", "Harga", "Nama Server", "Reseller", "Admin"],
+      ...report.sales.map((s, i) => [
+        i + 1,
+        format(new Date(s.createdAt), "dd/MM/yyyy HH:mm", { locale: id }),
+        s.customerName,
+        s.customerEmail,
+        s.customerWhatsapp || "-",
+        s.packageName,
+        s.packagePrice,
+        s.serverName,
+        s.resellerName || "Publik",
+        s.adminName || "-",
+      ]),
+    ];
+    const csv = rows.map((r) => r.map((c) => `"${c}"`).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href = url; a.download = `penjualan-${new Date().toISOString().slice(0,10)}.csv`; a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const filtered = report?.sales.filter((s) =>
+    !search || [s.customerName, s.customerEmail, s.packageName, s.serverName, s.resellerName ?? ""].some((f) => f.toLowerCase().includes(search.toLowerCase()))
+  ) ?? [];
+
+  if (isLoading) return <LoadingSpinner />;
+  if (!report) return null;
+
+  const { summary, topPackages } = report;
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-bold text-white">Laporan Penjualan</h2>
+          <p className="text-sm text-muted-foreground">Semua pesanan yang sudah dikonfirmasi (status disetujui).</p>
+        </div>
+        <div className="flex gap-2">
+          <button onClick={load} className="flex items-center gap-2 px-3 py-2 bg-white/5 hover:bg-white/10 border border-white/10 text-white rounded-xl text-sm transition-all">
+            <RefreshCw className="w-4 h-4" /> Refresh
+          </button>
+          <button onClick={exportCsv} disabled={!report.sales.length} className="flex items-center gap-2 px-4 py-2 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 text-emerald-400 rounded-xl text-sm font-semibold transition-all disabled:opacity-40">
+            <ArrowRight className="w-4 h-4 rotate-90" /> Export CSV
+          </button>
+        </div>
+      </div>
+
+      {/* Summary Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {[
+          { label: "Total Pendapatan", value: formatRupiah(summary.totalRevenue), sub: "Semua waktu", color: "text-emerald-400", Icon: DollarSign, bg: "bg-emerald-400/10 border-emerald-400/20" },
+          { label: "Pendapatan Bulan Ini", value: formatRupiah(summary.monthRevenue), sub: format(new Date(), "MMMM yyyy", { locale: id }), color: "text-amber-400", Icon: DollarSign, bg: "bg-amber-400/10 border-amber-400/20" },
+          { label: "Total Terjual", value: summary.totalApproved.toString(), sub: "Semua waktu", color: "text-blue-400", Icon: ShoppingBag, bg: "bg-blue-400/10 border-blue-400/20" },
+          { label: "Terjual Bulan Ini", value: summary.monthApproved.toString(), sub: format(new Date(), "MMMM yyyy", { locale: id }), color: "text-violet-400", Icon: ShoppingBag, bg: "bg-violet-400/10 border-violet-400/20" },
+        ].map((c) => (
+          <div key={c.label} className={cn("glass-card rounded-2xl p-5 border", c.bg)}>
+            <div className={cn("w-9 h-9 rounded-xl flex items-center justify-center mb-3", c.bg)}>
+              <c.Icon className={cn("w-4 h-4", c.color)} />
+            </div>
+            <div className={cn("text-2xl font-display font-bold", c.color)}>{c.value}</div>
+            <div className="text-xs text-zinc-500 mt-1">{c.label}</div>
+            <div className="text-xs text-zinc-600">{c.sub}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* Top Packages */}
+      {topPackages.length > 0 && (
+        <div className="glass-card rounded-2xl p-5 border border-white/8">
+          <h3 className="text-sm font-bold text-white mb-4 flex items-center gap-2">
+            <Package className="w-4 h-4 text-amber-400" /> Paket Terlaris
+          </h3>
+          <div className="space-y-2.5">
+            {topPackages.map((p, i) => {
+              const maxRev = topPackages[0].revenue;
+              const pct = maxRev > 0 ? (p.revenue / maxRev) * 100 : 0;
+              return (
+                <div key={p.name} className="flex items-center gap-3">
+                  <span className="text-xs font-bold text-zinc-600 w-4">#{i + 1}</span>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex justify-between text-xs mb-1">
+                      <span className="text-white font-medium truncate">{p.name}</span>
+                      <span className="text-emerald-400 font-bold ml-2 shrink-0">{formatRupiah(p.revenue)}</span>
+                    </div>
+                    <div className="h-1.5 bg-white/5 rounded-full overflow-hidden">
+                      <div className="h-full bg-gradient-to-r from-amber-400 to-emerald-400 rounded-full transition-all" style={{ width: `${pct}%` }} />
+                    </div>
+                  </div>
+                  <span className="text-xs text-zinc-500 w-12 text-right shrink-0">{p.count}x</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Search */}
+      <div className="relative">
+        <input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Cari nama customer, email, paket, server, reseller..."
+          className="w-full px-4 py-2.5 pl-10 bg-black/30 border border-white/10 rounded-xl text-white text-sm placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-amber-400/40 focus:border-amber-400 transition-all"
+        />
+        <CheckCircle className="w-4 h-4 text-zinc-600 absolute left-3 top-1/2 -translate-y-1/2" />
+      </div>
+
+      {/* Sales Table */}
+      {filtered.length === 0 ? (
+        <div className="glass-card rounded-2xl p-12 text-center border border-white/8">
+          <ShoppingBag className="w-12 h-12 text-zinc-700 mx-auto mb-3" />
+          <p className="text-zinc-500">{search ? "Tidak ada hasil untuk pencarian ini." : "Belum ada penjualan yang dikonfirmasi."}</p>
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          <p className="text-xs text-zinc-500">{filtered.length} transaksi ditemukan</p>
+          {filtered.map((s) => (
+            <div key={s.id} className="glass-card rounded-2xl border border-white/8 hover:border-white/14 transition-all overflow-hidden">
+              <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-400/10 border border-emerald-400/20 flex items-center justify-center shrink-0">
+                    <CheckCircle className="w-5 h-5 text-emerald-400" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="font-bold text-white text-sm">{s.customerName}</p>
+                      <span className="text-xs text-zinc-500">#{s.id}</span>
+                    </div>
+                    <p className="text-xs text-zinc-400 truncate">{s.customerEmail}{s.customerWhatsapp ? ` • ${s.customerWhatsapp}` : ""}</p>
+                    <div className="flex flex-wrap gap-2 mt-1.5">
+                      <span className="text-xs px-2 py-0.5 rounded-full bg-blue-400/10 border border-blue-400/20 text-blue-300">{s.packageName}</span>
+                      <span className="text-xs px-2 py-0.5 rounded-full bg-white/5 border border-white/8 text-zinc-400">Server: {s.serverName}</span>
+                      {s.resellerName && <span className="text-xs px-2 py-0.5 rounded-full bg-violet-400/10 border border-violet-400/20 text-violet-300">Reseller: {s.resellerName}</span>}
+                      {!s.resellerName && <span className="text-xs px-2 py-0.5 rounded-full bg-white/5 border border-white/8 text-zinc-500">Publik</span>}
+                    </div>
+                  </div>
+                </div>
+                <div className="text-right shrink-0">
+                  <p className="text-emerald-400 font-display font-bold text-lg">{formatRupiah(s.packagePrice)}</p>
+                  <p className="text-xs text-zinc-500">{format(new Date(s.createdAt), "dd MMM yyyy, HH:mm", { locale: id })}</p>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Products Section ──────────────────────────────────────────────────────────
 
 const PRODUCT_CATEGORIES: { value: string; label: string; emoji: string }[] = [

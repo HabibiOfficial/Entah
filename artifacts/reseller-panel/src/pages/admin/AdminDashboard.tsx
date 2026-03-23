@@ -73,7 +73,6 @@ export function AdminDashboard({
       <div className="min-h-[50vh]">
         {activeTab === "stats"     && <StatsTab token={token} />}
         {activeTab === "orders"    && <OrdersTab token={token} />}
-        {activeTab === "packages"  && <PackagesTab token={token} />}
         {activeTab === "resellers" && <ResellersTab token={token} adminId={adminInfo.id} />}
       </div>
     </PageTransition>

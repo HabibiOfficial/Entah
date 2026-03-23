@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { db, adminsTable, resellersTable, ordersTable, packagesTable } from "@workspace/db";
+import { db, adminsTable, resellersTable, ordersTable, packagesTable, paymentMethodsTable } from "@workspace/db";
 import { eq, count, asc, desc } from "drizzle-orm";
 import { hashPassword, verifyPassword } from "../lib/auth";
 import { requireOwnerAuth } from "../lib/adminAuth";
@@ -396,6 +396,50 @@ router.delete("/owner/packages/:id", async (req, res): Promise<void> => {
       res.status(500).json({ error: err.message });
     }
   }
+});
+
+// ── Payment Methods CRUD ────────────────────────────────────────────────────────
+
+router.get("/owner/payment-settings", async (req, res): Promise<void> => {
+  const methods = await db.select().from(paymentMethodsTable).orderBy(asc(paymentMethodsTable.sortOrder), asc(paymentMethodsTable.id));
+  res.json(methods);
+});
+
+router.post("/owner/payment-settings", async (req, res): Promise<void> => {
+  const { type, name, accountInfo, qrisImageUrl, instructions, sortOrder } = req.body;
+  if (!type || !name || !accountInfo) {
+    res.status(400).json({ error: "type, name, dan accountInfo wajib diisi." }); return;
+  }
+  const [method] = await db.insert(paymentMethodsTable).values({
+    type: type.trim(), name: name.trim(), accountInfo: accountInfo.trim(),
+    qrisImageUrl: qrisImageUrl || null, instructions: instructions || null,
+    sortOrder: sortOrder ?? 0, isActive: true,
+  }).returning();
+  res.status(201).json(method);
+});
+
+router.patch("/owner/payment-settings/:id", async (req, res): Promise<void> => {
+  const id = parseInt(req.params.id);
+  if (isNaN(id)) { res.status(400).json({ error: "ID tidak valid." }); return; }
+  const { type, name, accountInfo, qrisImageUrl, instructions, isActive, sortOrder } = req.body;
+  const updates: Record<string, any> = {};
+  if (type !== undefined) updates.type = type;
+  if (name !== undefined) updates.name = name;
+  if (accountInfo !== undefined) updates.accountInfo = accountInfo;
+  if (qrisImageUrl !== undefined) updates.qrisImageUrl = qrisImageUrl;
+  if (instructions !== undefined) updates.instructions = instructions;
+  if (isActive !== undefined) updates.isActive = isActive;
+  if (sortOrder !== undefined) updates.sortOrder = sortOrder;
+  const [updated] = await db.update(paymentMethodsTable).set(updates).where(eq(paymentMethodsTable.id, id)).returning();
+  if (!updated) { res.status(404).json({ error: "Metode tidak ditemukan." }); return; }
+  res.json(updated);
+});
+
+router.delete("/owner/payment-settings/:id", async (req, res): Promise<void> => {
+  const id = parseInt(req.params.id);
+  if (isNaN(id)) { res.status(400).json({ error: "ID tidak valid." }); return; }
+  await db.delete(paymentMethodsTable).where(eq(paymentMethodsTable.id, id));
+  res.json({ message: "Metode pembayaran dihapus." });
 });
 
 // ── Reset admin password ───────────────────────────────────────────────────────

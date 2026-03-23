@@ -53,7 +53,7 @@ router.get("/orders", async (req, res): Promise<void> => {
   res.json(ListOrdersResponse.parse(orders));
 });
 
-router.post("/orders", requireAuth, async (req, res): Promise<void> => {
+router.post("/orders", async (req, res): Promise<void> => {
   const parsed = CreateOrderBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -70,8 +70,16 @@ router.post("/orders", requireAuth, async (req, res): Promise<void> => {
     return;
   }
 
-  // Simpan order dulu dengan status pending (+ resellerId dari token auth)
-  const resellerId = (req as any).reseller?.id ?? null;
+  // Optional auth: ambil resellerId dari token jika ada, null untuk publik
+  let resellerId: number | null = null;
+  const authHeader = req.headers.authorization;
+  if (authHeader?.startsWith("Bearer ")) {
+    try {
+      const jwt = await import("jsonwebtoken");
+      const payload = jwt.default.verify(authHeader.slice(7), process.env.JWT_SECRET || "habibi-reseller-secret-key-2026") as any;
+      if (payload?.id) resellerId = payload.id;
+    } catch { /* no auth, continue as public */ }
+  }
   const [order] = await db
     .insert(ordersTable)
     .values({ ...parsed.data, status: "pending", resellerId })

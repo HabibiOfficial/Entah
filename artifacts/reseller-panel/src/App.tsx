@@ -5,7 +5,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
-import { AuthProvider, useAuth } from "@/contexts/AuthContext";
+import { AuthProvider } from "@/contexts/AuthContext";
 
 // Pages
 import { Home } from "@/pages/Home";
@@ -16,8 +16,6 @@ import { Login } from "@/pages/Login";
 import { MyServers } from "@/pages/MyServers";
 import { OwnerPanel } from "@/pages/OwnerPanel";
 import NotFound from "@/pages/not-found";
-import { useLocation } from "wouter";
-import { useEffect } from "react";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -28,27 +26,6 @@ const queryClient = new QueryClient({
   },
 });
 
-function ProtectedOrder() {
-  const { reseller, isLoading } = useAuth();
-  const [, setLocation] = useLocation();
-
-  useEffect(() => {
-    if (!isLoading && !reseller) {
-      setLocation("/login");
-    }
-  }, [reseller, isLoading, setLocation]);
-
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <div className="w-8 h-8 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
-      </div>
-    );
-  }
-  if (!reseller) return null;
-  return <Order />;
-}
-
 function Router() {
   return (
     <div className="flex flex-col min-h-screen">
@@ -58,7 +35,7 @@ function Router() {
           <Route path="/" component={Home} />
           <Route path="/login" component={Login} />
           <Route path="/servers" component={MyServers} />
-          <Route path="/order/:id" component={ProtectedOrder} />
+          <Route path="/order/:id" component={Order} />
           <Route path="/status/:id?" component={OrderStatus} />
           <Route path="/admin" component={Admin} />
           <Route path="/owner" component={OwnerPanel} />

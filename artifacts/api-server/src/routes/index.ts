@@ -6,6 +6,7 @@ import adminRouter from "./admin";
 import authRouter from "./auth";
 import adminAuthRouter from "./adminAuth";
 import ownerRouter from "./owner";
+import paymentRouter from "./payment";
 
 const router: IRouter = Router();
 
@@ -16,5 +17,6 @@ router.use(packagesRouter);
 router.use(ordersRouter);
 router.use(adminRouter);
 router.use(ownerRouter);
+router.use(paymentRouter);
 
 export default router;

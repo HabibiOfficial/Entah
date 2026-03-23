@@ -3,7 +3,8 @@ import { useRoute, useLocation } from "wouter";
 import { useState } from "react";
 import { PageTransition } from "@/components/ui/PageTransition";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
-import { Search, ExternalLink, Clock, CheckCircle2, XCircle, Copy, Server, Calendar, Eye, EyeOff, X, Home } from "lucide-react";
+import { PaymentInfo } from "@/components/ui/PaymentInfo";
+import { Search, ExternalLink, Clock, CheckCircle2, XCircle, Copy, Server, Calendar, Eye, EyeOff, X } from "lucide-react";
 import { format } from "date-fns";
 import { id } from "date-fns/locale";
 import { cn } from "@/lib/utils";
@@ -126,6 +127,13 @@ export function OrderStatus() {
                   </p>
                 </div>
               </div>
+
+              {/* Payment Info for pending orders */}
+              {order.status === "pending" && (
+                <div className="px-8 md:px-12 py-6 border-t border-amber-400/10 bg-amber-400/5">
+                  <PaymentInfo orderId={order.id} />
+                </div>
+              )}
 
               {/* Order Details */}
               <div className="p-8 md:p-12 bg-background/50 border-t border-white/5">

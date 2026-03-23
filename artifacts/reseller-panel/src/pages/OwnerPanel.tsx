@@ -8,7 +8,7 @@ import {
   Plus, Trash2, ToggleLeft, ToggleRight, X, Eye, EyeOff, RefreshCw,
   Lock, ArrowRight, ChevronDown, ChevronRight, Server, CheckCircle,
   Clock, XCircle, Shield, Package, Pencil, HardDrive, Cpu, MemoryStick,
-  DollarSign, Infinity
+  DollarSign, Infinity, CreditCard, QrCode, Smartphone, Building2, MessageCircle, Banknote, GripVertical
 } from "lucide-react";
 import { cn, formatRupiah } from "@/lib/utils";
 import { format } from "date-fns";
@@ -1091,9 +1091,202 @@ function PackagesSection({ token }: { token: string }) {
   );
 }
 
+// ── Payment Section ───────────────────────────────────────────────────────────
+
+const PAYMENT_TYPE_CONFIG: Record<string, { label: string; Icon: any; color: string }> = {
+  qris:      { label: "QRIS",       Icon: QrCode,         color: "text-violet-400" },
+  dana:      { label: "Dana",       Icon: Smartphone,     color: "text-blue-400" },
+  gopay:     { label: "GoPay",      Icon: Smartphone,     color: "text-emerald-400" },
+  ovo:       { label: "OVO",        Icon: Smartphone,     color: "text-purple-400" },
+  shopeepay: { label: "ShopeePay",  Icon: Smartphone,     color: "text-orange-400" },
+  bri:       { label: "BRI",        Icon: Building2,      color: "text-blue-500" },
+  bca:       { label: "BCA",        Icon: Building2,      color: "text-sky-400" },
+  bni:       { label: "BNI",        Icon: Building2,      color: "text-orange-400" },
+  mandiri:   { label: "Mandiri",    Icon: Building2,      color: "text-yellow-400" },
+  whatsapp:  { label: "WhatsApp",   Icon: MessageCircle,  color: "text-emerald-400" },
+  other:     { label: "Lainnya",    Icon: Banknote,       color: "text-zinc-400" },
+};
+
+interface PaymentMethod { id: number; type: string; name: string; accountInfo: string; qrisImageUrl?: string | null; instructions?: string | null; isActive: boolean; sortOrder: number }
+
+const EMPTY_PM = { type: "dana", name: "", accountInfo: "", qrisImageUrl: "", instructions: "", sortOrder: 0 };
+
+function PaymentSection({ token }: { token: string }) {
+  const api = makeApi(token);
+  const { toast } = useToast();
+  const [methods, setMethods] = useState<PaymentMethod[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [form, setForm] = useState({ ...EMPTY_PM });
+
+  const load = useCallback(async () => {
+    setIsLoading(true);
+    try { setMethods(await api("/owner/payment-settings")); }
+    catch (e: any) { toast({ title: "Gagal memuat", description: e.message, variant: "destructive" }); }
+    finally { setIsLoading(false); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const openCreate = () => { setForm({ ...EMPTY_PM }); setEditingId(null); setShowForm(true); };
+  const openEdit = (m: PaymentMethod) => {
+    setForm({ type: m.type, name: m.name, accountInfo: m.accountInfo, qrisImageUrl: m.qrisImageUrl || "", instructions: m.instructions || "", sortOrder: m.sortOrder });
+    setEditingId(m.id); setShowForm(true);
+  };
+
+  const save = async () => {
+    if (!form.name.trim() || !form.accountInfo.trim()) {
+      toast({ title: "Lengkapi form", description: "Nama dan nomor akun wajib diisi.", variant: "destructive" }); return;
+    }
+    setIsSaving(true);
+    try {
+      const body = { type: form.type, name: form.name.trim(), accountInfo: form.accountInfo.trim(), qrisImageUrl: form.qrisImageUrl || null, instructions: form.instructions || null, sortOrder: Number(form.sortOrder) };
+      if (editingId) {
+        await api(`/owner/payment-settings/${editingId}`, { method: "PATCH", body: JSON.stringify(body) });
+        toast({ title: "Berhasil", description: "Metode diperbarui." });
+      } else {
+        await api("/owner/payment-settings", { method: "POST", body: JSON.stringify(body) });
+        toast({ title: "Ditambahkan!", description: "Metode pembayaran baru ditambahkan." });
+      }
+      setShowForm(false); load();
+    } catch (e: any) { toast({ title: "Gagal simpan", description: e.message, variant: "destructive" }); }
+    finally { setIsSaving(false); }
+  };
+
+  const toggleActive = async (m: PaymentMethod) => {
+    try {
+      await api(`/owner/payment-settings/${m.id}`, { method: "PATCH", body: JSON.stringify({ isActive: !m.isActive }) });
+      load();
+    } catch (e: any) { toast({ title: "Gagal", description: e.message, variant: "destructive" }); }
+  };
+
+  const deleteMethod = async (m: PaymentMethod) => {
+    if (!confirm(`Hapus metode "${m.name}"?`)) return;
+    try {
+      await api(`/owner/payment-settings/${m.id}`, { method: "DELETE" });
+      toast({ title: "Dihapus", description: `${m.name} dihapus.` }); load();
+    } catch (e: any) { toast({ title: "Gagal hapus", description: e.message, variant: "destructive" }); }
+  };
+
+  const setF = (key: string, val: any) => setForm((f) => ({ ...f, [key]: val }));
+
+  const inputCls = "w-full px-4 py-2.5 bg-black/30 border border-white/10 rounded-xl text-white text-sm placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-amber-400/40 focus:border-amber-400 transition-all";
+
+  return (
+    <div className="space-y-5">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-bold text-white">Metode Pembayaran</h2>
+          <p className="text-sm text-muted-foreground">Kelola QRIS, Dana, bank transfer, dll. yang ditampilkan ke pelanggan.</p>
+        </div>
+        <button onClick={openCreate}
+          className="flex items-center gap-2 px-4 py-2.5 bg-amber-400 hover:bg-amber-400/90 text-black rounded-xl text-sm font-bold transition-all">
+          <Plus className="w-4 h-4" /> Tambah Metode
+        </button>
+      </div>
+
+      {/* Form */}
+      {showForm && (
+        <div className="glass-card rounded-2xl p-6 border border-amber-400/20 space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="font-bold text-white">{editingId ? "Edit Metode" : "Tambah Metode Baru"}</h3>
+            <button onClick={() => setShowForm(false)} className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white"><X className="w-4 h-4" /></button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs text-zinc-400 mb-1.5 font-medium">Jenis Pembayaran *</label>
+              <select value={form.type} onChange={(e) => setF("type", e.target.value)} className={inputCls}>
+                {Object.entries(PAYMENT_TYPE_CONFIG).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs text-zinc-400 mb-1.5 font-medium">Nama Tampilan *</label>
+              <input value={form.name} onChange={(e) => setF("name", e.target.value)} placeholder={`Contoh: Dana - HabibiHost`} className={inputCls} />
+            </div>
+            <div>
+              <label className="block text-xs text-zinc-400 mb-1.5 font-medium">Nomor / Akun *</label>
+              <input value={form.accountInfo} onChange={(e) => setF("accountInfo", e.target.value)} placeholder="08123456789 atau No. Rekening" className={inputCls} />
+            </div>
+            <div>
+              <label className="block text-xs text-zinc-400 mb-1.5 font-medium">Urutan Tampil</label>
+              <input type="number" value={form.sortOrder} onChange={(e) => setF("sortOrder", e.target.value)} placeholder="0" className={inputCls} />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs text-zinc-400 mb-1.5 font-medium">URL Gambar QRIS (opsional — untuk tipe QRIS)</label>
+              <input value={form.qrisImageUrl} onChange={(e) => setF("qrisImageUrl", e.target.value)} placeholder="https://..." className={inputCls} />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs text-zinc-400 mb-1.5 font-medium">Instruksi Tambahan (opsional)</label>
+              <textarea value={form.instructions} onChange={(e) => setF("instructions", e.target.value)} rows={2} placeholder="Contoh: A/N Habibi — BCA 123456789" className={cn(inputCls, "resize-none")} />
+            </div>
+          </div>
+          <div className="flex gap-2 pt-2">
+            <button onClick={save} disabled={isSaving} className="px-5 py-2.5 bg-amber-400 hover:bg-amber-400/90 text-black rounded-xl text-sm font-bold transition-all disabled:opacity-60">
+              {isSaving ? "Menyimpan..." : editingId ? "Simpan Perubahan" : "Tambahkan"}
+            </button>
+            <button onClick={() => setShowForm(false)} className="px-5 py-2.5 bg-white/5 hover:bg-white/10 text-white rounded-xl text-sm font-medium transition-all">Batal</button>
+          </div>
+        </div>
+      )}
+
+      {/* List */}
+      {isLoading ? <LoadingSpinner /> : methods.length === 0 ? (
+        <div className="glass-card rounded-2xl p-12 text-center border border-white/8">
+          <CreditCard className="w-12 h-12 text-zinc-700 mx-auto mb-3" />
+          <p className="text-zinc-500">Belum ada metode pembayaran. Tambahkan QRIS, Dana, bank, dll.</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {methods.map((m) => {
+            const cfg = PAYMENT_TYPE_CONFIG[m.type] ?? PAYMENT_TYPE_CONFIG.other;
+            const { Icon } = cfg;
+            return (
+              <div key={m.id} className={cn("glass-card rounded-2xl p-5 border flex items-center justify-between gap-4 transition-all", m.isActive ? "border-white/8" : "border-white/4 opacity-50")}>
+                <div className="flex items-center gap-4 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center shrink-0">
+                    <Icon className={cn("w-5 h-5", cfg.color)} />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="font-bold text-white text-sm">{m.name}</p>
+                      <span className={cn("text-xs px-2 py-0.5 rounded-full border font-medium", m.isActive ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" : "bg-zinc-500/10 text-zinc-500 border-zinc-500/20")}>
+                        {m.isActive ? "Aktif" : "Nonaktif"}
+                      </span>
+                    </div>
+                    <p className={cn("font-mono text-sm font-semibold truncate", cfg.color)}>{m.accountInfo}</p>
+                    {m.instructions && <p className="text-xs text-zinc-500 mt-0.5 truncate">{m.instructions}</p>}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button onClick={() => toggleActive(m)} title={m.isActive ? "Nonaktifkan" : "Aktifkan"}
+                    className="p-2 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-white transition-colors">
+                    {m.isActive ? <ToggleRight className="w-5 h-5 text-emerald-400" /> : <ToggleLeft className="w-5 h-5" />}
+                  </button>
+                  <button onClick={() => openEdit(m)} className="p-2 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-amber-400 transition-colors">
+                    <Pencil className="w-4 h-4" />
+                  </button>
+                  <button onClick={() => deleteMethod(m)} className="p-2 rounded-lg hover:bg-red-500/10 text-zinc-400 hover:text-red-400 transition-colors">
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="p-4 rounded-xl bg-blue-400/10 border border-blue-400/20 text-sm text-blue-300">
+        <strong className="text-blue-400">Tips:</strong> Metode yang aktif akan ditampilkan di halaman order dan status pesanan untuk pelanggan. Urutkan dengan field "Urutan Tampil" (angka kecil = tampil duluan).
+      </div>
+    </div>
+  );
+}
+
 // ── Owner Dashboard ───────────────────────────────────────────────────────────
 
-type Tab = "stats" | "admins" | "resellers" | "orders" | "packages";
+type Tab = "stats" | "admins" | "resellers" | "orders" | "packages" | "payment";
 
 function OwnerDashboard({ token, onLogout }: { token: string; onLogout: () => void }) {
   const [activeTab, setActiveTab] = useState<Tab>("stats");
@@ -1105,6 +1298,7 @@ function OwnerDashboard({ token, onLogout }: { token: string; onLogout: () => vo
     { id: "resellers", label: "Reseller",   icon: Users },
     { id: "orders",    label: "Pesanan",    icon: ShoppingBag },
     { id: "packages",  label: "Paket",      icon: Package },
+    { id: "payment",   label: "Pembayaran", icon: CreditCard },
   ];
 
   const handleLogout = () => {
@@ -1154,6 +1348,7 @@ function OwnerDashboard({ token, onLogout }: { token: string; onLogout: () => vo
         {activeTab === "resellers" && <ResellersSection token={token} />}
         {activeTab === "orders"    && <OrdersSection token={token} />}
         {activeTab === "packages"  && <PackagesSection token={token} />}
+        {activeTab === "payment"   && <PaymentSection token={token} />}
       </div>
     </PageTransition>
   );

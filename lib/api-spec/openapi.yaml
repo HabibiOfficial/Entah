@@ -1,22 +1,28 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Pterodactyl Reseller Panel API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: packages
+    description: Hosting package operations
+  - name: orders
+    description: Order operations
+  - name: servers
+    description: Server management
+  - name: admin
+    description: Admin operations
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +30,282 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /packages:
+    get:
+      operationId: listPackages
+      tags: [packages]
+      summary: List all active packages
+      responses:
+        "200":
+          description: List of packages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Package"
+
+  /packages/{id}:
+    get:
+      operationId: getPackage
+      tags: [packages]
+      summary: Get a package by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Package details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Package"
+        "404":
+          description: Package not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /orders:
+    post:
+      operationId: createOrder
+      tags: [orders]
+      summary: Create a new order (request server creation)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateOrderBody"
+      responses:
+        "201":
+          description: Order created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    get:
+      operationId: listOrders
+      tags: [orders]
+      summary: List all orders
+      responses:
+        "200":
+          description: List of orders
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Order"
+
+  /orders/{id}:
+    get:
+      operationId: getOrder
+      tags: [orders]
+      summary: Get order details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Order details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "404":
+          description: Order not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/packages:
+    get:
+      operationId: adminListPackages
+      tags: [admin]
+      summary: Admin - list all packages including inactive
+      responses:
+        "200":
+          description: All packages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Package"
+    post:
+      operationId: adminCreatePackage
+      tags: [admin]
+      summary: Admin - create a package
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePackageBody"
+      responses:
+        "201":
+          description: Package created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Package"
+
+  /admin/packages/{id}:
+    patch:
+      operationId: adminUpdatePackage
+      tags: [admin]
+      summary: Admin - update a package
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePackageBody"
+      responses:
+        "200":
+          description: Package updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Package"
+    delete:
+      operationId: adminDeletePackage
+      tags: [admin]
+      summary: Admin - delete a package
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Package deleted
+
+  /admin/orders:
+    get:
+      operationId: adminListOrders
+      tags: [admin]
+      summary: Admin - list all orders
+      responses:
+        "200":
+          description: All orders
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Order"
+
+  /admin/orders/{id}/approve:
+    post:
+      operationId: adminApproveOrder
+      tags: [admin]
+      summary: Admin - approve order and create server on Pterodactyl
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Order approved and server created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "400":
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/orders/{id}/reject:
+    post:
+      operationId: adminRejectOrder
+      tags: [admin]
+      summary: Admin - reject an order
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Order rejected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+
+  /admin/stats:
+    get:
+      operationId: adminGetStats
+      tags: [admin]
+      summary: Admin - get dashboard statistics
+      responses:
+        "200":
+          description: Statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminStats"
+
+  /admin/pterodactyl/nodes:
+    get:
+      operationId: adminListNodes
+      tags: [admin]
+      summary: Admin - list Pterodactyl nodes
+      responses:
+        "200":
+          description: List of nodes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PterodactylNode"
+
+  /admin/pterodactyl/eggs:
+    get:
+      operationId: adminListEggs
+      tags: [admin]
+      summary: Admin - list Pterodactyl eggs (nests)
+      responses:
+        "200":
+          description: List of eggs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PterodactylEgg"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +316,221 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    Package:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: ["string", "null"]
+        ramMb:
+          type: integer
+        diskMb:
+          type: integer
+        cpuPercent:
+          type: integer
+        pricePerMonth:
+          type: number
+        isUnlimited:
+          type: boolean
+        isActive:
+          type: boolean
+        eggId:
+          type: ["integer", "null"]
+        nodeId:
+          type: ["integer", "null"]
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - ramMb
+        - diskMb
+        - cpuPercent
+        - pricePerMonth
+        - isUnlimited
+        - isActive
+        - createdAt
+
+    CreatePackageBody:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: ["string", "null"]
+        ramMb:
+          type: integer
+        diskMb:
+          type: integer
+        cpuPercent:
+          type: integer
+        pricePerMonth:
+          type: number
+        isUnlimited:
+          type: boolean
+        isActive:
+          type: boolean
+        eggId:
+          type: ["integer", "null"]
+        nodeId:
+          type: ["integer", "null"]
+      required:
+        - name
+        - ramMb
+        - diskMb
+        - cpuPercent
+        - pricePerMonth
+        - isUnlimited
+
+    UpdatePackageBody:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: ["string", "null"]
+        ramMb:
+          type: integer
+        diskMb:
+          type: integer
+        cpuPercent:
+          type: integer
+        pricePerMonth:
+          type: number
+        isUnlimited:
+          type: boolean
+        isActive:
+          type: boolean
+        eggId:
+          type: ["integer", "null"]
+        nodeId:
+          type: ["integer", "null"]
+
+    Order:
+      type: object
+      properties:
+        id:
+          type: integer
+        packageId:
+          type: integer
+        customerName:
+          type: string
+        customerEmail:
+          type: string
+        customerWhatsapp:
+          type: ["string", "null"]
+        serverName:
+          type: string
+        status:
+          type: string
+          enum: [pending, approved, rejected]
+        pterodactylServerId:
+          type: ["integer", "null"]
+        pterodactylServerUuid:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        package:
+          $ref: "#/components/schemas/Package"
+      required:
+        - id
+        - packageId
+        - customerName
+        - customerEmail
+        - serverName
+        - status
+        - createdAt
+        - package
+
+    CreateOrderBody:
+      type: object
+      properties:
+        packageId:
+          type: integer
+        customerName:
+          type: string
+        customerEmail:
+          type: string
+        customerWhatsapp:
+          type: ["string", "null"]
+        serverName:
+          type: string
+        notes:
+          type: ["string", "null"]
+      required:
+        - packageId
+        - customerName
+        - customerEmail
+        - serverName
+
+    AdminStats:
+      type: object
+      properties:
+        totalOrders:
+          type: integer
+        pendingOrders:
+          type: integer
+        approvedOrders:
+          type: integer
+        rejectedOrders:
+          type: integer
+        totalPackages:
+          type: integer
+        activePackages:
+          type: integer
+      required:
+        - totalOrders
+        - pendingOrders
+        - approvedOrders
+        - rejectedOrders
+        - totalPackages
+        - activePackages
+
+    PterodactylNode:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        fqdn:
+          type: string
+        memoryTotal:
+          type: integer
+        diskTotal:
+          type: integer
+      required:
+        - id
+        - name
+        - fqdn
+        - memoryTotal
+        - diskTotal
+
+    PterodactylEgg:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        nestId:
+          type: integer
+      required:
+        - id
+        - name
+        - nestId

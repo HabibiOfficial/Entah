@@ -1,0 +1,20 @@
+packages:
+  "framer-motion": "Page transitions and scroll-triggered animations for a premium feel"
+  "clsx": "Utility for constructing className strings conditionally"
+  "tailwind-merge": "Utility function to efficiently merge Tailwind CSS classes"
+  "date-fns": "For formatting dates nicely in the admin and status panels"
+  "react-hook-form": "For robust form state management"
+  "@hookform/resolvers": "For integrating Zod validation with react-hook-form"
+
+images:
+  - path: "artifacts/reseller-panel/public/images/hero-bg.png"
+    description: "Dark, futuristic abstract tech background with deep blue and neon cyan glowing geometric mesh and subtle light leaks, highly detailed, professional web hosting aesthetic"
+    aspect_ratio: "16:9"
+  - path: "artifacts/reseller-panel/public/images/logo.png"
+    description: "Minimalist modern tech logo, abstract glowing server icon in cyan and deep purple on a transparent background, sleek and professional"
+    aspect_ratio: "1:1"
+
+notes:
+  - API base URL is automatically handled by the generated API client proxy.
+  - Using generated hooks from `@workspace/api-client-react`.
+  - Admin panel is secured with a simple hardcoded password ("admin123") stored in session storage for demonstration purposes.

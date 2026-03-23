@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { PageTransition } from "@/components/ui/PageTransition";
-import { LogOut, LayoutDashboard, ShoppingBag, Package as PkgIcon, Users, User } from "lucide-react";
+import { LogOut, LayoutDashboard, ShoppingBag, Users, User } from "lucide-react";
 import { StatsTab } from "./components/StatsTab";
 import { OrdersTab } from "./components/OrdersTab";
-import { PackagesTab } from "./components/PackagesTab";
 import { ResellersTab } from "./components/ResellersTab";
 import { cn } from "@/lib/utils";
 import { useLocation } from "wouter";
@@ -19,7 +18,7 @@ export function AdminDashboard({
   adminInfo: AdminInfo;
   onLogout: () => void;
 }) {
-  const [activeTab, setActiveTab] = useState<"stats" | "orders" | "packages" | "resellers">("stats");
+  const [activeTab, setActiveTab] = useState<"stats" | "orders" | "resellers">("stats");
   const [, setLocation] = useLocation();
 
   const handleLogout = () => {
@@ -30,7 +29,6 @@ export function AdminDashboard({
   const tabs = [
     { id: "stats",     label: "Dashboard", icon: LayoutDashboard },
     { id: "orders",    label: "Pesanan",   icon: ShoppingBag },
-    { id: "packages",  label: "Paket",     icon: PkgIcon },
     { id: "resellers", label: "Reseller",  icon: Users },
   ] as const;
 

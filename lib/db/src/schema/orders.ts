@@ -2,9 +2,11 @@ import { pgTable, text, serial, timestamp, integer } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { packagesTable } from "./packages";
+import { resellersTable } from "./resellers";
 
 export const ordersTable = pgTable("orders", {
   id: serial("id").primaryKey(),
+  resellerId: integer("reseller_id").references(() => resellersTable.id),
   packageId: integer("package_id").notNull().references(() => packagesTable.id),
   customerName: text("customer_name").notNull(),
   customerEmail: text("customer_email").notNull(),

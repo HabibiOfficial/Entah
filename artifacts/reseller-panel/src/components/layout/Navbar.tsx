@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { Server, LayoutDashboard, Search, Menu, X, LogOut, User } from "lucide-react";
+import { Server, LayoutDashboard, Search, Menu, X, LogOut, User, HardDriveDownload } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -10,11 +10,20 @@ export function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { reseller, logout } = useAuth();
 
-  const navLinks = [
+  const baseLinks = [
     { href: "/", label: "Beranda", icon: Server },
     { href: "/status", label: "Cek Pesanan", icon: Search },
     { href: "/admin", label: "Admin Panel", icon: LayoutDashboard },
   ];
+
+  const resellerLinks = [
+    { href: "/", label: "Beranda", icon: Server },
+    { href: "/servers", label: "Server Saya", icon: HardDriveDownload },
+    { href: "/status", label: "Cek Pesanan", icon: Search },
+    { href: "/admin", label: "Admin Panel", icon: LayoutDashboard },
+  ];
+
+  const navLinks = reseller ? resellerLinks : baseLinks;
 
   return (
     <header className="fixed top-0 left-0 right-0 z-50 glass-panel border-x-0 border-t-0 border-b-white/10">

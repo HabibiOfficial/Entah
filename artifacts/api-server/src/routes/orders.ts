@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db, ordersTable, packagesTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { eq, desc } from "drizzle-orm";
 import {
   CreateOrderBody,
   GetOrderParams,
@@ -29,6 +29,7 @@ const pkgFields = {
 
 const orderFields = {
   id: ordersTable.id,
+  resellerId: ordersTable.resellerId,
   packageId: ordersTable.packageId,
   customerName: ordersTable.customerName,
   customerEmail: ordersTable.customerEmail,
@@ -69,10 +70,11 @@ router.post("/orders", requireAuth, async (req, res): Promise<void> => {
     return;
   }
 
-  // Simpan order dulu dengan status pending
+  // Simpan order dulu dengan status pending (+ resellerId dari token auth)
+  const resellerId = (req as any).reseller?.id ?? null;
   const [order] = await db
     .insert(ordersTable)
-    .values({ ...parsed.data, status: "pending" })
+    .values({ ...parsed.data, status: "pending", resellerId })
     .returning();
 
   // Coba buat server Pterodactyl otomatis
@@ -118,6 +120,23 @@ router.post("/orders", requireAuth, async (req, res): Promise<void> => {
     .where(eq(ordersTable.id, order.id));
 
   res.status(201).json(GetOrderResponse.parse(fullOrder));
+});
+
+router.get("/reseller/servers", requireAuth, async (req, res): Promise<void> => {
+  const resellerId = (req as any).reseller?.id;
+  if (!resellerId) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const servers = await db
+    .select({ ...orderFields, package: pkgFields })
+    .from(ordersTable)
+    .innerJoin(packagesTable, eq(ordersTable.packageId, packagesTable.id))
+    .where(eq(ordersTable.resellerId, resellerId))
+    .orderBy(desc(ordersTable.createdAt));
+
+  res.json(servers);
 });
 
 router.get("/orders/:id", async (req, res): Promise<void> => {

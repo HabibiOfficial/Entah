@@ -1,37 +1,37 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: 'DM Sans', sans-serif;
-  --font-display: 'Outfit', sans-serif;
+  --font-sans: 'Inter', sans-serif;
+  --font-display: 'Plus Jakarta Sans', sans-serif;
 
-  --color-background: hsl(230 25% 6%);
-  --color-foreground: hsl(210 40% 98%);
+  --color-background: hsl(222 47% 5%);
+  --color-foreground: hsl(210 40% 96%);
   
-  --color-card: hsl(230 25% 10%);
-  --color-card-foreground: hsl(210 40% 98%);
+  --color-card: hsl(222 40% 9%);
+  --color-card-foreground: hsl(210 40% 96%);
   
-  --color-popover: hsl(230 25% 10%);
-  --color-popover-foreground: hsl(210 40% 98%);
+  --color-popover: hsl(222 40% 9%);
+  --color-popover-foreground: hsl(210 40% 96%);
   
-  --color-primary: hsl(213 80% 60%); /* Soft Blue */
+  --color-primary: hsl(225 90% 62%); /* Royal Blue */
   --color-primary-foreground: hsl(0 0% 100%);
   
-  --color-secondary: hsl(255 60% 65%); /* Soft Violet */
-  --color-secondary-foreground: hsl(210 40% 98%);
+  --color-secondary: hsl(262 70% 65%); /* Soft Violet */
+  --color-secondary-foreground: hsl(0 0% 100%);
   
-  --color-muted: hsl(230 20% 16%);
-  --color-muted-foreground: hsl(215 20% 65%);
+  --color-muted: hsl(222 30% 14%);
+  --color-muted-foreground: hsl(215 20% 60%);
   
-  --color-accent: hsl(230 20% 16%);
-  --color-accent-foreground: hsl(210 40% 98%);
+  --color-accent: hsl(222 30% 14%);
+  --color-accent-foreground: hsl(210 40% 96%);
   
-  --color-destructive: hsl(350 80% 60%);
-  --color-destructive-foreground: hsl(210 40% 98%);
+  --color-destructive: hsl(0 72% 58%);
+  --color-destructive-foreground: hsl(0 0% 100%);
   
-  --color-border: hsl(230 20% 18%);
-  --color-input: hsl(230 20% 18%);
-  --color-ring: hsl(213 80% 60%);
+  --color-border: hsl(222 30% 16%);
+  --color-input: hsl(222 30% 14%);
+  --color-ring: hsl(225 90% 62%);
   
   --radius-xl: 1rem;
   --radius-lg: 0.75rem;
@@ -53,31 +53,36 @@
     @apply tracking-tight font-bold;
   }
 
-  /* Custom Scrollbar for dark theme */
   ::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
+    width: 8px;
+    height: 8px;
   }
   ::-webkit-scrollbar-track {
-    background: hsl(230 25% 6%);
+    background: hsl(222 47% 5%);
   }
   ::-webkit-scrollbar-thumb {
-    background: hsl(230 20% 18%);
-    border-radius: 5px;
+    background: hsl(222 30% 20%);
+    border-radius: 4px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: hsl(230 20% 25%);
+    background: hsl(222 30% 28%);
   }
 }
 
 @layer utilities {
   .glass-panel {
-    @apply bg-white/5 backdrop-blur-xl border border-white/10 shadow-2xl shadow-black/50;
+    @apply bg-white/[0.04] backdrop-blur-xl border border-white/[0.08] shadow-2xl shadow-black/40;
+  }
+  .glass-card {
+    @apply bg-white/[0.03] backdrop-blur-lg border border-white/[0.07] shadow-xl shadow-black/30;
   }
   .text-glow {
-    text-shadow: 0 0 20px hsl(var(--primary) / 0.5);
+    text-shadow: 0 0 30px hsl(225 90% 62% / 0.4);
   }
   .gradient-text {
     @apply bg-clip-text text-transparent bg-gradient-to-r from-primary to-secondary;
+  }
+  .hero-glow {
+    background: radial-gradient(ellipse 80% 50% at 50% -20%, hsl(225 90% 62% / 0.15), transparent);
   }
 }

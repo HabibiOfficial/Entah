@@ -2,7 +2,6 @@ import { Link, useLocation } from "wouter";
 import { Server, LayoutDashboard, Search, Menu, X, LogOut, User, HardDriveDownload } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 
 export function Navbar() {
@@ -25,20 +24,16 @@ export function Navbar() {
   const navLinks = reseller ? resellerLinks : baseLinks;
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 glass-panel border-x-0 border-t-0 border-b-white/10">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-20">
+    <header className="fixed top-0 left-0 right-0 z-50 border-b border-white/[0.06]" style={{ background: "hsl(222 47% 5% / 0.85)", backdropFilter: "blur(20px)" }}>
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-between h-[68px]">
+
           {/* Logo */}
-          <Link href="/" className="flex items-center gap-3 group">
-            <div className="relative flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-br from-primary/20 to-secondary/20 border border-white/10 group-hover:border-primary/50 transition-colors">
-              <img
-                src={`${import.meta.env.BASE_URL}images/logo.png`}
-                alt="Logo"
-                className="w-6 h-6 object-contain"
-              />
-              <div className="absolute inset-0 bg-primary/20 blur-xl rounded-full opacity-0 group-hover:opacity-100 transition-opacity" />
+          <Link href="/" className="flex items-center gap-2.5 group">
+            <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center shadow-md shadow-primary/30">
+              <Server className="w-4 h-4 text-white" />
             </div>
-            <span className="font-display font-bold text-xl tracking-wide text-white group-hover:text-primary transition-colors">
+            <span className="font-display font-bold text-lg text-white">
               Habibi<span className="text-primary">Host</span>
             </span>
           </Link>
@@ -52,62 +47,59 @@ export function Navbar() {
                   key={link.href}
                   href={link.href}
                   className={cn(
-                    "flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium transition-all duration-200",
+                    "flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-medium transition-all duration-200",
                     isActive
-                      ? "bg-white/10 text-white shadow-inner shadow-white/5"
-                      : "text-muted-foreground hover:text-white hover:bg-white/5"
+                      ? "text-white bg-white/10"
+                      : "text-zinc-400 hover:text-white hover:bg-white/5"
                   )}
                 >
-                  <link.icon className={cn("w-4 h-4", isActive ? "text-primary" : "")} />
+                  <link.icon className={cn("w-3.5 h-3.5", isActive && "text-primary")} />
                   {link.label}
                 </Link>
               );
             })}
+          </nav>
 
-            {/* Auth section */}
+          {/* Auth */}
+          <div className="hidden md:flex items-center gap-2">
             {reseller ? (
-              <div className="flex items-center gap-2 ml-2 pl-2 border-l border-white/10">
-                <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-primary/10 border border-primary/20">
-                  <User className="w-4 h-4 text-primary" />
+              <>
+                <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10">
+                  <User className="w-3.5 h-3.5 text-primary" />
                   <span className="text-sm font-medium text-white">{reseller.name}</span>
                 </div>
                 <button
                   onClick={logout}
-                  className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-muted-foreground hover:text-red-400 hover:bg-red-400/10 transition-all"
-                  title="Logout"
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm text-zinc-400 hover:text-red-400 hover:bg-red-400/10 transition-all"
                 >
-                  <LogOut className="w-4 h-4" />
+                  <LogOut className="w-3.5 h-3.5" />
                   Keluar
                 </button>
-              </div>
+              </>
             ) : (
               <Link
                 href="/login"
-                className="ml-2 flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium bg-primary/20 text-primary border border-primary/30 hover:bg-primary/30 transition-all"
+                className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold bg-primary hover:bg-primary/90 text-white transition-all shadow-md shadow-primary/20"
               >
-                <User className="w-4 h-4" />
+                <User className="w-3.5 h-3.5" />
                 Login Reseller
               </Link>
             )}
-          </nav>
-
-          {/* Mobile Menu Toggle */}
-          <div className="md:hidden">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="text-muted-foreground hover:text-white"
-            >
-              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-            </Button>
           </div>
+
+          {/* Mobile toggle */}
+          <button
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="md:hidden p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-white/5 transition-colors"
+          >
+            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
         </div>
       </div>
 
-      {/* Mobile Nav */}
+      {/* Mobile menu */}
       {mobileMenuOpen && (
-        <div className="md:hidden glass-panel absolute top-20 left-0 right-0 border-t border-white/10 p-4 flex flex-col gap-2 shadow-2xl">
+        <div className="md:hidden border-t border-white/[0.06] p-4 flex flex-col gap-1" style={{ background: "hsl(222 47% 5% / 0.97)" }}>
           {navLinks.map((link) => {
             const isActive = location === link.href || (link.href !== "/" && location.startsWith(link.href));
             return (
@@ -116,30 +108,31 @@ export function Navbar() {
                 href={link.href}
                 onClick={() => setMobileMenuOpen(false)}
                 className={cn(
-                  "flex items-center gap-3 px-4 py-3 rounded-xl text-base font-medium transition-all duration-200",
+                  "flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all",
                   isActive
-                    ? "bg-primary/10 text-primary border border-primary/20"
-                    : "text-muted-foreground hover:text-white hover:bg-white/5 border border-transparent"
+                    ? "bg-primary/10 text-white border border-primary/20"
+                    : "text-zinc-400 hover:text-white hover:bg-white/5 border border-transparent"
                 )}
               >
-                <link.icon className="w-5 h-5" />
+                <link.icon className={cn("w-4 h-4", isActive && "text-primary")} />
                 {link.label}
               </Link>
             );
           })}
 
-          {/* Mobile Auth */}
+          <div className="h-px bg-white/[0.06] my-2" />
+
           {reseller ? (
             <>
-              <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-primary/10 border border-primary/20">
-                <User className="w-5 h-5 text-primary" />
-                <span className="text-white font-medium">{reseller.name}</span>
+              <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-white/5 border border-white/10">
+                <User className="w-4 h-4 text-primary" />
+                <span className="text-white text-sm font-medium">{reseller.name}</span>
               </div>
               <button
                 onClick={() => { logout(); setMobileMenuOpen(false); }}
-                className="flex items-center gap-3 px-4 py-3 rounded-xl text-base font-medium text-red-400 hover:bg-red-400/10 border border-transparent transition-all text-left"
+                className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-red-400 hover:bg-red-400/10 border border-transparent transition-all text-left"
               >
-                <LogOut className="w-5 h-5" />
+                <LogOut className="w-4 h-4" />
                 Keluar
               </button>
             </>
@@ -147,9 +140,9 @@ export function Navbar() {
             <Link
               href="/login"
               onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center gap-3 px-4 py-3 rounded-xl text-base font-medium bg-primary/10 text-primary border border-primary/20"
+              className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold bg-primary text-white shadow-md shadow-primary/20"
             >
-              <User className="w-5 h-5" />
+              <User className="w-4 h-4" />
               Login Reseller
             </Link>
           )}

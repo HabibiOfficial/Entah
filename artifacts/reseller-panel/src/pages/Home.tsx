@@ -2,12 +2,15 @@ import { useListPackages } from "@workspace/api-client-react";
 import { PageTransition } from "@/components/ui/PageTransition";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { formatRupiah, cn } from "@/lib/utils";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { Server, Cpu, HardDrive, Zap, CheckCircle2 } from "lucide-react";
 import { motion } from "framer-motion";
+import { useAuth } from "@/contexts/AuthContext";
 
 export function Home() {
   const { data: packages, isLoading, error } = useListPackages();
+  const { reseller } = useAuth();
+  const [, setLocation] = useLocation();
 
   const container = {
     hidden: { opacity: 0 },
@@ -156,17 +159,17 @@ export function Home() {
                   </div>
 
                   <div className="pt-6 border-t border-white/10">
-                    <Link 
-                      href={`/order/${pkg.id}`}
+                    <button
+                      onClick={() => reseller ? setLocation(`/order/${pkg.id}`) : setLocation("/login")}
                       className={cn(
                         "flex items-center justify-center w-full py-4 rounded-xl font-bold transition-all duration-300",
-                        pkg.isUnlimited 
-                          ? "bg-gradient-to-r from-secondary to-primary text-white hover:shadow-lg hover:shadow-secondary/25" 
+                        pkg.isUnlimited
+                          ? "bg-gradient-to-r from-secondary to-primary text-white hover:shadow-lg hover:shadow-secondary/25"
                           : "bg-white/10 text-white hover:bg-primary hover:text-background"
                       )}
                     >
-                      Pesan Sekarang
-                    </Link>
+                      {reseller ? "Pesan Sekarang" : "Login untuk Memesan"}
+                    </button>
                   </div>
                 </div>
               </motion.div>

@@ -5,22 +5,41 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
+import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 
 // Pages
 import { Home } from "@/pages/Home";
 import { Order } from "@/pages/Order";
 import { OrderStatus } from "@/pages/OrderStatus";
 import { Admin } from "@/pages/Admin";
+import { Login } from "@/pages/Login";
 import NotFound from "@/pages/not-found";
+import { useLocation } from "wouter";
+import { useEffect } from "react";
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       refetchOnWindowFocus: false,
-      staleTime: 5 * 60 * 1000, // 5 minutes
+      staleTime: 5 * 60 * 1000,
     },
   },
 });
+
+function ProtectedOrder() {
+  const { reseller, isLoading } = useAuth();
+  const [, setLocation] = useLocation();
+
+  useEffect(() => {
+    if (!isLoading && !reseller) {
+      setLocation("/login");
+    }
+  }, [reseller, isLoading, setLocation]);
+
+  if (isLoading) return null;
+  if (!reseller) return null;
+  return <Order />;
+}
 
 function Router() {
   return (
@@ -29,7 +48,8 @@ function Router() {
       <main className="flex-grow flex flex-col relative">
         <Switch>
           <Route path="/" component={Home} />
-          <Route path="/order/:id" component={Order} />
+          <Route path="/login" component={Login} />
+          <Route path="/order/:id" component={ProtectedOrder} />
           <Route path="/status/:id?" component={OrderStatus} />
           <Route path="/admin" component={Admin} />
           <Route component={NotFound} />
@@ -44,9 +64,11 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-          <Router />
-        </WouterRouter>
+        <AuthProvider>
+          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+            <Router />
+          </WouterRouter>
+        </AuthProvider>
         <Toaster />
       </TooltipProvider>
     </QueryClientProvider>

@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
-import { db, packagesTable, ordersTable } from "@workspace/db";
+import { db, packagesTable, ordersTable, resellersTable } from "@workspace/db";
 import { eq, count, asc } from "drizzle-orm";
+import { hashPassword } from "../lib/auth";
 import {
   AdminListPackagesResponse,
   AdminCreatePackageBody,
@@ -239,6 +240,103 @@ router.get("/admin/pterodactyl/eggs", async (req, res): Promise<void> => {
     req.log.error({ err }, "Failed to fetch Pterodactyl eggs");
     res.status(500).json({ error: err.message });
   }
+});
+
+// ── Reseller Management ──────────────────────────────────────
+
+router.get("/admin/resellers", async (req, res): Promise<void> => {
+  const resellers = await db
+    .select({
+      id: resellersTable.id,
+      username: resellersTable.username,
+      name: resellersTable.name,
+      whatsapp: resellersTable.whatsapp,
+      isActive: resellersTable.isActive,
+      createdAt: resellersTable.createdAt,
+    })
+    .from(resellersTable)
+    .orderBy(asc(resellersTable.createdAt));
+  res.json(resellers);
+});
+
+router.post("/admin/resellers", async (req, res): Promise<void> => {
+  const { username, password, name, whatsapp } = req.body;
+  if (!username || !password || !name) {
+    res.status(400).json({ error: "username, password, dan name wajib diisi." });
+    return;
+  }
+  if (password.length < 6) {
+    res.status(400).json({ error: "Password minimal 6 karakter." });
+    return;
+  }
+  try {
+    const [reseller] = await db
+      .insert(resellersTable)
+      .values({
+        username: username.trim().toLowerCase(),
+        passwordHash: hashPassword(password),
+        name: name.trim(),
+        whatsapp: whatsapp || null,
+      })
+      .returning({
+        id: resellersTable.id,
+        username: resellersTable.username,
+        name: resellersTable.name,
+        whatsapp: resellersTable.whatsapp,
+        isActive: resellersTable.isActive,
+        createdAt: resellersTable.createdAt,
+      });
+    res.status(201).json(reseller);
+  } catch (err: any) {
+    if (err.code === "23505") {
+      res.status(409).json({ error: "Username sudah digunakan." });
+    } else {
+      res.status(500).json({ error: err.message });
+    }
+  }
+});
+
+router.patch("/admin/resellers/:id", async (req, res): Promise<void> => {
+  const id = parseInt(req.params.id);
+  if (isNaN(id)) { res.status(400).json({ error: "ID tidak valid." }); return; }
+
+  const { isActive, password, name, whatsapp } = req.body;
+  const updates: Record<string, any> = {};
+  if (typeof isActive === "boolean") updates.isActive = isActive;
+  if (name) updates.name = name.trim();
+  if (whatsapp !== undefined) updates.whatsapp = whatsapp || null;
+  if (password) {
+    if (password.length < 6) { res.status(400).json({ error: "Password minimal 6 karakter." }); return; }
+    updates.passwordHash = hashPassword(password);
+  }
+
+  if (Object.keys(updates).length === 0) {
+    res.status(400).json({ error: "Tidak ada data yang diupdate." });
+    return;
+  }
+
+  const [updated] = await db
+    .update(resellersTable)
+    .set(updates)
+    .where(eq(resellersTable.id, id))
+    .returning({
+      id: resellersTable.id,
+      username: resellersTable.username,
+      name: resellersTable.name,
+      whatsapp: resellersTable.whatsapp,
+      isActive: resellersTable.isActive,
+      createdAt: resellersTable.createdAt,
+    });
+
+  if (!updated) { res.status(404).json({ error: "Reseller tidak ditemukan." }); return; }
+  res.json(updated);
+});
+
+router.delete("/admin/resellers/:id", async (req, res): Promise<void> => {
+  const id = parseInt(req.params.id);
+  if (isNaN(id)) { res.status(400).json({ error: "ID tidak valid." }); return; }
+  await db.delete(resellersTable).where(eq(resellersTable.id, id));
+  res.sendStatus(204);
 });
 
 export default router;

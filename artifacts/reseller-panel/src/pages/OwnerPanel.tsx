@@ -1092,6 +1092,209 @@ function PackagesSection({ token }: { token: string }) {
   );
 }
 
+// ── Products Section ──────────────────────────────────────────────────────────
+
+const PRODUCT_CATEGORIES: { value: string; label: string; emoji: string }[] = [
+  { value: "bot_wa",   label: "Bot WhatsApp",  emoji: "🤖" },
+  { value: "script",   label: "Script",        emoji: "📜" },
+  { value: "panel",    label: "Panel",         emoji: "🖥️" },
+  { value: "tools",    label: "Tools / Alat",  emoji: "🔧" },
+  { value: "game",     label: "Game",          emoji: "🎮" },
+  { value: "other",    label: "Lainnya",       emoji: "📦" },
+];
+
+interface Product { id: number; name: string; description?: string | null; category: string; price: number; iconEmoji?: string | null; badge?: string | null; features: string[]; isActive: boolean; sortOrder: number }
+
+const EMPTY_PRODUCT = { name: "", description: "", category: "bot_wa", price: 0, iconEmoji: "🤖", badge: "", features: [""], sortOrder: 0 };
+
+function ProductsSection({ token }: { token: string }) {
+  const api = makeApi(token);
+  const { toast } = useToast();
+  const [products, setProducts] = useState<Product[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [form, setForm] = useState({ ...EMPTY_PRODUCT });
+
+  const load = useCallback(async () => {
+    setIsLoading(true);
+    try { setProducts(await api("/owner/products")); }
+    catch (e: any) { toast({ title: "Gagal memuat", description: e.message, variant: "destructive" }); }
+    finally { setIsLoading(false); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const openCreate = () => { setForm({ ...EMPTY_PRODUCT }); setEditingId(null); setShowForm(true); };
+  const openEdit = (p: Product) => {
+    setForm({ name: p.name, description: p.description || "", category: p.category, price: p.price, iconEmoji: p.iconEmoji || "📦", badge: p.badge || "", features: p.features?.length ? p.features : [""], sortOrder: p.sortOrder });
+    setEditingId(p.id); setShowForm(true);
+  };
+
+  const setF = (key: string, val: any) => setForm((f) => ({ ...f, [key]: val }));
+  const setFeature = (i: number, val: string) => setForm((f) => { const arr = [...f.features]; arr[i] = val; return { ...f, features: arr }; });
+  const addFeature = () => setForm((f) => ({ ...f, features: [...f.features, ""] }));
+  const removeFeature = (i: number) => setForm((f) => ({ ...f, features: f.features.filter((_, idx) => idx !== i) }));
+
+  const save = async () => {
+    if (!form.name.trim()) { toast({ title: "Nama wajib diisi", variant: "destructive" }); return; }
+    if (!form.price || form.price <= 0) { toast({ title: "Harga harus lebih dari 0", variant: "destructive" }); return; }
+    setIsSaving(true);
+    try {
+      const body = { ...form, price: Number(form.price), features: form.features.filter((f) => f.trim()), badge: form.badge || null, iconEmoji: form.iconEmoji || null };
+      if (editingId) {
+        await api(`/owner/products/${editingId}`, { method: "PATCH", body: JSON.stringify(body) });
+        toast({ title: "Produk diperbarui!" });
+      } else {
+        await api("/owner/products", { method: "POST", body: JSON.stringify(body) });
+        toast({ title: "Produk ditambahkan!" });
+      }
+      setShowForm(false); load();
+    } catch (e: any) { toast({ title: "Gagal simpan", description: e.message, variant: "destructive" }); }
+    finally { setIsSaving(false); }
+  };
+
+  const toggleActive = async (p: Product) => {
+    try { await api(`/owner/products/${p.id}`, { method: "PATCH", body: JSON.stringify({ isActive: !p.isActive }) }); load(); }
+    catch (e: any) { toast({ title: "Gagal", description: e.message, variant: "destructive" }); }
+  };
+
+  const deleteProduct = async (p: Product) => {
+    if (!confirm(`Hapus produk "${p.name}"?`)) return;
+    try { await api(`/owner/products/${p.id}`, { method: "DELETE" }); toast({ title: "Dihapus" }); load(); }
+    catch (e: any) { toast({ title: "Gagal hapus", description: e.message, variant: "destructive" }); }
+  };
+
+  const inputCls = "w-full px-4 py-2.5 bg-black/30 border border-white/10 rounded-xl text-white text-sm placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-amber-400/40 focus:border-amber-400 transition-all";
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-bold text-white">Produk Digital</h2>
+          <p className="text-sm text-muted-foreground">Bot WhatsApp, script, panel, tools, dan produk lain yang kamu jual.</p>
+        </div>
+        <button onClick={openCreate} className="flex items-center gap-2 px-4 py-2.5 bg-amber-400 hover:bg-amber-400/90 text-black rounded-xl text-sm font-bold transition-all">
+          <Plus className="w-4 h-4" /> Tambah Produk
+        </button>
+      </div>
+
+      {showForm && (
+        <div className="glass-card rounded-2xl p-6 border border-amber-400/20 space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="font-bold text-white">{editingId ? "Edit Produk" : "Tambah Produk Baru"}</h3>
+            <button onClick={() => setShowForm(false)} className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white"><X className="w-4 h-4" /></button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs text-zinc-400 mb-1.5 font-medium">Nama Produk *</label>
+              <input value={form.name} onChange={(e) => setF("name", e.target.value)} placeholder="Contoh: Bot WA Premium v2" className={inputCls} />
+            </div>
+            <div>
+              <label className="block text-xs text-zinc-400 mb-1.5 font-medium">Kategori</label>
+              <select value={form.category} onChange={(e) => setF("category", e.target.value)} className={inputCls}>
+                {PRODUCT_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.emoji} {c.label}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs text-zinc-400 mb-1.5 font-medium">Harga (Rp) *</label>
+              <input type="number" value={form.price} onChange={(e) => setF("price", e.target.value)} placeholder="25000" className={inputCls} />
+            </div>
+            <div>
+              <label className="block text-xs text-zinc-400 mb-1.5 font-medium">Emoji Ikon</label>
+              <input value={form.iconEmoji} onChange={(e) => setF("iconEmoji", e.target.value)} placeholder="🤖" className={inputCls} maxLength={4} />
+            </div>
+            <div>
+              <label className="block text-xs text-zinc-400 mb-1.5 font-medium">Badge (opsional)</label>
+              <input value={form.badge} onChange={(e) => setF("badge", e.target.value)} placeholder="BARU / HOT / PROMO" className={inputCls} />
+            </div>
+            <div>
+              <label className="block text-xs text-zinc-400 mb-1.5 font-medium">Urutan Tampil</label>
+              <input type="number" value={form.sortOrder} onChange={(e) => setF("sortOrder", e.target.value)} placeholder="0" className={inputCls} />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs text-zinc-400 mb-1.5 font-medium">Deskripsi</label>
+              <textarea value={form.description} onChange={(e) => setF("description", e.target.value)} rows={2} placeholder="Jelaskan produk kamu secara singkat..." className={cn(inputCls, "resize-none")} />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs text-zinc-400 mb-1.5 font-medium">Fitur / Keunggulan (satu per baris)</label>
+              <div className="space-y-2">
+                {form.features.map((feat, i) => (
+                  <div key={i} className="flex gap-2">
+                    <input value={feat} onChange={(e) => setFeature(i, e.target.value)} placeholder={`Fitur ${i + 1}`} className={inputCls} />
+                    {form.features.length > 1 && (
+                      <button onClick={() => removeFeature(i)} className="p-2.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400"><X className="w-4 h-4" /></button>
+                    )}
+                  </div>
+                ))}
+                <button onClick={addFeature} className="flex items-center gap-1.5 text-xs text-amber-400 hover:text-amber-300 transition-colors mt-1">
+                  <Plus className="w-3.5 h-3.5" /> Tambah fitur
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex gap-2 pt-2">
+            <button onClick={save} disabled={isSaving} className="px-5 py-2.5 bg-amber-400 hover:bg-amber-400/90 text-black rounded-xl text-sm font-bold transition-all disabled:opacity-60">
+              {isSaving ? "Menyimpan..." : editingId ? "Simpan Perubahan" : "Tambahkan"}
+            </button>
+            <button onClick={() => setShowForm(false)} className="px-5 py-2.5 bg-white/5 hover:bg-white/10 text-white rounded-xl text-sm font-medium transition-all">Batal</button>
+          </div>
+        </div>
+      )}
+
+      {isLoading ? <LoadingSpinner /> : products.length === 0 ? (
+        <div className="glass-card rounded-2xl p-12 text-center border border-white/8">
+          <Package className="w-12 h-12 text-zinc-700 mx-auto mb-3" />
+          <p className="text-zinc-500">Belum ada produk. Tambahkan bot WA, script, panel, dll.</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {products.map((p) => {
+            const cat = PRODUCT_CATEGORIES.find((c) => c.value === p.category);
+            return (
+              <div key={p.id} className={cn("glass-card rounded-2xl p-5 border flex items-start justify-between gap-4 transition-all", p.isActive ? "border-white/8" : "border-white/4 opacity-50")}>
+                <div className="flex items-start gap-4 min-w-0">
+                  <div className="w-12 h-12 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-2xl shrink-0">
+                    {p.iconEmoji || cat?.emoji || "📦"}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap mb-0.5">
+                      <p className="font-bold text-white">{p.name}</p>
+                      {p.badge && <span className="text-xs px-2 py-0.5 rounded-full bg-amber-400/10 text-amber-400 border border-amber-400/20 font-bold">{p.badge}</span>}
+                      <span className={cn("text-xs px-2 py-0.5 rounded-full border font-medium", p.isActive ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" : "bg-zinc-500/10 text-zinc-500 border-zinc-500/20")}>
+                        {p.isActive ? "Aktif" : "Nonaktif"}
+                      </span>
+                    </div>
+                    <p className="text-amber-400 font-bold text-sm">{formatRupiah(p.price)}</p>
+                    {p.description && <p className="text-xs text-zinc-500 mt-0.5 line-clamp-1">{p.description}</p>}
+                    {p.features?.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 mt-2">
+                        {p.features.slice(0, 3).map((f, i) => (
+                          <span key={i} className="text-xs px-2 py-0.5 rounded-full bg-white/5 border border-white/8 text-zinc-400">{f}</span>
+                        ))}
+                        {p.features.length > 3 && <span className="text-xs text-zinc-600">+{p.features.length - 3} lainnya</span>}
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button onClick={() => toggleActive(p)} title={p.isActive ? "Nonaktifkan" : "Aktifkan"} className="p-2 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-white transition-colors">
+                    {p.isActive ? <ToggleRight className="w-5 h-5 text-emerald-400" /> : <ToggleLeft className="w-5 h-5" />}
+                  </button>
+                  <button onClick={() => openEdit(p)} className="p-2 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-amber-400 transition-colors"><Pencil className="w-4 h-4" /></button>
+                  <button onClick={() => deleteProduct(p)} className="p-2 rounded-lg hover:bg-red-500/10 text-zinc-400 hover:text-red-400 transition-colors"><Trash2 className="w-4 h-4" /></button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Settings Section ──────────────────────────────────────────────────────────
 
 interface AppSettings {
@@ -1406,7 +1609,7 @@ function PaymentSection({ token }: { token: string }) {
 
 // ── Owner Dashboard ───────────────────────────────────────────────────────────
 
-type Tab = "stats" | "admins" | "resellers" | "orders" | "packages" | "payment" | "app-settings";
+type Tab = "stats" | "admins" | "resellers" | "orders" | "packages" | "products" | "payment" | "app-settings";
 
 function OwnerDashboard({ token, onLogout }: { token: string; onLogout: () => void }) {
   const [activeTab, setActiveTab] = useState<Tab>("stats");
@@ -1418,6 +1621,7 @@ function OwnerDashboard({ token, onLogout }: { token: string; onLogout: () => vo
     { id: "resellers",     label: "Reseller",    icon: Users },
     { id: "orders",        label: "Pesanan",     icon: ShoppingBag },
     { id: "packages",      label: "Paket",       icon: Package },
+    { id: "products",      label: "Produk",      icon: Tag },
     { id: "payment",       label: "Pembayaran",  icon: CreditCard },
     { id: "app-settings",  label: "Pengaturan",  icon: Settings },
   ];
@@ -1469,6 +1673,7 @@ function OwnerDashboard({ token, onLogout }: { token: string; onLogout: () => vo
         {activeTab === "resellers"    && <ResellersSection token={token} />}
         {activeTab === "orders"       && <OrdersSection token={token} />}
         {activeTab === "packages"     && <PackagesSection token={token} />}
+        {activeTab === "products"     && <ProductsSection token={token} />}
         {activeTab === "payment"      && <PaymentSection token={token} />}
         {activeTab === "app-settings" && <SettingsSection token={token} />}
       </div>

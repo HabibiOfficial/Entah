@@ -1,5 +1,4 @@
 import { useListPackages } from "@workspace/api-client-react";
-import { PaymentInfo } from "@/components/ui/PaymentInfo";
 import { PageTransition } from "@/components/ui/PageTransition";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { formatRupiah, cn } from "@/lib/utils";
@@ -7,10 +6,14 @@ import { Link, useLocation } from "wouter";
 import {
   Server, Cpu, HardDrive, Zap, Shield, Clock, Headphones,
   CheckCircle, ArrowRight, Star, MessageCircle, ChevronDown,
-  ChevronUp, Package, CreditCard, Play, Info
+  ChevronUp, Package, CreditCard, Play, Info, ShoppingBag
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useState, useEffect } from "react";
+
+const API_BASE = import.meta.env.BASE_URL.replace(/\/$/, "") + "/api";
+
+interface DigitalProduct { id: number; name: string; description?: string | null; category: string; price: number; iconEmoji?: string | null; badge?: string | null; features: string[] }
 
 const fadeUp = { hidden: { opacity: 0, y: 24 }, show: { opacity: 1, y: 0, transition: { duration: 0.5 } } };
 const stagger = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.08 } } };
@@ -51,6 +54,14 @@ export function Home() {
   const { data: packages, isLoading, error } = useListPackages();
   const [, setLocation] = useLocation();
   const [openFaq, setOpenFaq] = useState<number | null>(null);
+  const [products, setProducts] = useState<DigitalProduct[]>([]);
+
+  useEffect(() => {
+    fetch(`${API_BASE}/products`)
+      .then((r) => r.ok ? r.json() : [])
+      .then(setProducts)
+      .catch(() => {});
+  }, []);
 
   return (
     <PageTransition className="pt-20 pb-24">
@@ -219,6 +230,68 @@ export function Home() {
           )}
         </motion.div>
       </section>
+
+      {/* ── Produk Digital ── */}
+      {products.length > 0 && (
+        <section id="produk-digital" className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+          <motion.div initial="hidden" whileInView="show" viewport={{ once: true }} variants={stagger}>
+            <motion.div variants={fadeUp} className="text-center mb-12">
+              <p className="text-xs font-bold text-violet-400 uppercase tracking-widest mb-3">Produk Digital</p>
+              <h2 className="text-3xl md:text-5xl font-display font-bold text-white mb-4">Produk &amp; Script Unggulan</h2>
+              <p className="text-muted-foreground max-w-xl mx-auto text-base">Bot WhatsApp, script, tools, dan produk digital lainnya siap pakai.</p>
+            </motion.div>
+
+            <motion.div variants={stagger} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {products.map((prod) => (
+                <motion.div key={prod.id} variants={fadeUp}>
+                  <div className="relative h-full flex flex-col rounded-2xl border glass-card border-white/8 hover:border-violet-400/30 hover:shadow-lg hover:shadow-violet-500/5 transition-all duration-300 hover:-translate-y-1 overflow-hidden p-6">
+                    {prod.badge && (
+                      <div className="absolute top-4 right-4 text-xs px-2.5 py-1 rounded-full bg-amber-400/10 text-amber-400 border border-amber-400/20 font-bold uppercase tracking-wide">
+                        {prod.badge}
+                      </div>
+                    )}
+                    <div className="flex items-start gap-4 mb-4">
+                      <div className="w-14 h-14 rounded-2xl bg-violet-400/10 border border-violet-400/20 flex items-center justify-center text-2xl shrink-0">
+                        {prod.iconEmoji || "📦"}
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="text-lg font-display font-bold text-white leading-tight">{prod.name}</h3>
+                        {prod.description && <p className="text-sm text-muted-foreground mt-1 line-clamp-2">{prod.description}</p>}
+                      </div>
+                    </div>
+
+                    {prod.features && prod.features.length > 0 && (
+                      <div className="space-y-2 mb-5 flex-grow">
+                        {prod.features.map((feat, i) => (
+                          <div key={i} className="flex items-center gap-2">
+                            <CheckCircle className="w-3.5 h-3.5 text-violet-400 shrink-0" />
+                            <span className="text-xs text-muted-foreground">{feat}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="mt-auto pt-4 border-t border-white/5 flex items-center justify-between gap-3">
+                      <div>
+                        <p className="text-2xl font-display font-bold text-white">{formatRupiah(prod.price)}</p>
+                        <p className="text-xs text-muted-foreground">sekali bayar</p>
+                      </div>
+                      <a
+                        href={`https://wa.me/${WHATSAPP_NUMBER}?text=Halo%2C%20saya%20ingin%20membeli%20produk%20${encodeURIComponent(prod.name)}%20seharga%20${formatRupiah(prod.price)}`}
+                        target="_blank" rel="noopener noreferrer"
+                        className="flex items-center gap-2 px-4 py-2.5 bg-violet-500/10 hover:bg-violet-500/20 border border-violet-500/20 hover:border-violet-500/40 text-violet-300 hover:text-violet-200 rounded-xl text-sm font-semibold transition-all"
+                      >
+                        <MessageCircle className="w-4 h-4" />
+                        Pesan via WA
+                      </a>
+                    </div>
+                  </div>
+                </motion.div>
+              ))}
+            </motion.div>
+          </motion.div>
+        </section>
+      )}
 
       {/* ── Cara Pesan ── */}
       <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-20">

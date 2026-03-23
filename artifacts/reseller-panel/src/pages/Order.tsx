@@ -35,16 +35,23 @@ export function Order() {
   const { mutate: createOrder, isPending } = useCreateOrder({
     mutation: {
       onSuccess: (data) => {
-        toast({
-          title: "Pesanan Berhasil Dibuat!",
-          description: "Pesanan Anda sedang menunggu persetujuan admin.",
-        });
+        if (data.status === "approved") {
+          toast({
+            title: "✅ Server Berhasil Dibuat!",
+            description: "Server Anda sudah aktif. Lihat kredensial login di halaman status.",
+          });
+        } else {
+          toast({
+            title: "Pesanan Diterima",
+            description: "Server sedang diproses. Periksa status pesanan beberapa saat lagi.",
+          });
+        }
         setLocation(`/status/${data.id}`);
       },
       onError: (error) => {
         toast({
           title: "Gagal membuat pesanan",
-          description: error.error || "Terjadi kesalahan yang tidak terduga.",
+          description: (error as any)?.error || "Terjadi kesalahan yang tidak terduga.",
           variant: "destructive"
         });
       }
@@ -249,10 +256,10 @@ export function Order() {
                   {isPending ? (
                     <>
                       <Loader2 className="w-5 h-5 animate-spin" />
-                      Memproses...
+                      Membuat Server... (mohon tunggu)
                     </>
                   ) : (
-                    "Buat Pesanan"
+                    "Buat Pesanan & Aktifkan Server"
                   )}
                 </button>
               </div>

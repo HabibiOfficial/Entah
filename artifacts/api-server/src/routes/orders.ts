@@ -8,6 +8,7 @@ import {
   ListOrdersResponse,
 } from "@workspace/api-zod";
 import { requireAuth } from "../lib/auth";
+import { getOrCreateUser, createServer } from "../lib/pterodactyl";
 
 const router: IRouter = Router();
 
@@ -68,11 +69,48 @@ router.post("/orders", requireAuth, async (req, res): Promise<void> => {
     return;
   }
 
+  // Simpan order dulu dengan status pending
   const [order] = await db
     .insert(ordersTable)
     .values({ ...parsed.data, status: "pending" })
     .returning();
 
+  // Coba buat server Pterodactyl otomatis
+  if (pkg.eggId && pkg.nodeId) {
+    try {
+      const { user: pteroUser, password } = await getOrCreateUser(
+        parsed.data.customerEmail,
+        parsed.data.customerName
+      );
+
+      const server = await createServer({
+        name: parsed.data.serverName,
+        userId: pteroUser.id,
+        eggId: pkg.eggId,
+        nodeId: pkg.nodeId,
+        ramMb: pkg.ramMb,
+        diskMb: pkg.diskMb,
+        cpuPercent: pkg.cpuPercent,
+        isUnlimited: pkg.isUnlimited,
+      });
+
+      // Update order jadi approved + simpan info server
+      await db
+        .update(ordersTable)
+        .set({
+          status: "approved",
+          pterodactylServerId: server.id,
+          pterodactylServerUuid: server.uuid,
+          pterodactylUserPassword: password,
+        })
+        .where(eq(ordersTable.id, order.id));
+    } catch (err: any) {
+      req.log.error({ err }, "Auto-create Pterodactyl server failed, leaving as pending");
+      // Biarkan pending, admin bisa approve manual
+    }
+  }
+
+  // Ambil data order terbaru (bisa sudah approved atau masih pending)
   const [fullOrder] = await db
     .select({ ...orderFields, package: pkgFields })
     .from(ordersTable)

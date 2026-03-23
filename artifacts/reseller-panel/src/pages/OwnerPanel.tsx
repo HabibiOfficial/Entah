@@ -7,9 +7,10 @@ import {
   Crown, LogOut, LayoutDashboard, Users, UsersRound, ShoppingBag,
   Plus, Trash2, ToggleLeft, ToggleRight, X, Eye, EyeOff, RefreshCw,
   Lock, ArrowRight, ChevronDown, ChevronRight, Server, CheckCircle,
-  Clock, XCircle, Shield
+  Clock, XCircle, Shield, Package, Pencil, HardDrive, Cpu, MemoryStick,
+  DollarSign, Infinity
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, formatRupiah } from "@/lib/utils";
 import { format } from "date-fns";
 import { id } from "date-fns/locale";
 
@@ -647,9 +648,336 @@ function OrdersSection({ token }: { token: string }) {
   );
 }
 
+// ── Packages Section ──────────────────────────────────────────────────────────
+
+interface PackageRow {
+  id: number; name: string; description: string | null;
+  ramMb: number; diskMb: number; cpuPercent: number;
+  pricePerMonth: number; isUnlimited: boolean; isActive: boolean;
+  eggId: number | null; nodeId: number | null; createdAt: string;
+}
+
+const emptyForm = () => ({
+  name: "", description: "", ramMb: "1024", diskMb: "10240",
+  cpuPercent: "100", pricePerMonth: "", isUnlimited: false,
+  eggId: "15", nodeId: "2",
+});
+
+function PackagesSection({ token }: { token: string }) {
+  const [packages, setPackages] = useState<PackageRow[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [form, setForm] = useState(emptyForm());
+  const [isSaving, setIsSaving] = useState(false);
+  const { toast } = useToast();
+  const api = makeApi(token);
+
+  const load = useCallback(async () => {
+    setIsLoading(true);
+    try { setPackages(await api("/owner/packages")); }
+    finally { setIsLoading(false); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const openCreate = () => {
+    setEditingId(null);
+    setForm(emptyForm());
+    setShowForm(true);
+  };
+
+  const openEdit = (p: PackageRow) => {
+    setEditingId(p.id);
+    setForm({
+      name: p.name,
+      description: p.description || "",
+      ramMb: String(p.ramMb),
+      diskMb: String(p.diskMb),
+      cpuPercent: String(p.cpuPercent),
+      pricePerMonth: String(p.pricePerMonth),
+      isUnlimited: p.isUnlimited,
+      eggId: String(p.eggId ?? 15),
+      nodeId: String(p.nodeId ?? 2),
+    });
+    setShowForm(true);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSaving(true);
+    const body = {
+      name: form.name,
+      description: form.description,
+      ramMb: form.isUnlimited ? 0 : Number(form.ramMb),
+      diskMb: Number(form.diskMb),
+      cpuPercent: Number(form.cpuPercent),
+      pricePerMonth: Number(form.pricePerMonth),
+      isUnlimited: form.isUnlimited,
+      eggId: Number(form.eggId),
+      nodeId: Number(form.nodeId),
+    };
+    try {
+      if (editingId !== null) {
+        await api(`/owner/packages/${editingId}`, { method: "PATCH", body: JSON.stringify(body) });
+        toast({ title: "Paket diperbarui!", description: `${form.name} berhasil diupdate.` });
+      } else {
+        await api("/owner/packages", { method: "POST", body: JSON.stringify(body) });
+        toast({ title: "Paket ditambah!", description: `${form.name} berhasil dibuat.` });
+      }
+      setShowForm(false);
+      setEditingId(null);
+      setForm(emptyForm());
+      load();
+    } catch (err: any) {
+      toast({ title: "Gagal", description: err.message, variant: "destructive" });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const toggleActive = async (p: PackageRow) => {
+    try {
+      await api(`/owner/packages/${p.id}`, { method: "PATCH", body: JSON.stringify({ isActive: !p.isActive }) });
+      toast({ title: p.isActive ? "Dinonaktifkan" : "Diaktifkan", description: `Paket "${p.name}" diupdate.` });
+      load();
+    } catch (err: any) {
+      toast({ title: "Gagal", description: err.message, variant: "destructive" });
+    }
+  };
+
+  const deletePackage = async (p: PackageRow) => {
+    if (!confirm(`Yakin hapus paket "${p.name}"? Paket yang sudah dipakai pesanan tidak bisa dihapus.`)) return;
+    try {
+      await api(`/owner/packages/${p.id}`, { method: "DELETE" });
+      toast({ title: "Dihapus", description: `Paket "${p.name}" telah dihapus.` });
+      load();
+    } catch (err: any) {
+      toast({ title: "Gagal", description: err.message, variant: "destructive" });
+    }
+  };
+
+  const set = (key: keyof typeof form, val: any) => setForm((f) => ({ ...f, [key]: val }));
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-xl font-bold text-white">Manajemen Paket & Harga</h2>
+          <p className="text-sm text-muted-foreground">Atur daftar paket dan harga yang tersedia untuk reseller.</p>
+        </div>
+        <button
+          onClick={showForm && editingId === null ? () => setShowForm(false) : openCreate}
+          className="flex items-center gap-2 px-4 py-2.5 bg-amber-400/10 hover:bg-amber-400/20 text-amber-400 border border-amber-400/30 rounded-xl font-medium transition-all text-sm"
+        >
+          {showForm && editingId === null ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+          {showForm && editingId === null ? "Batal" : "Tambah Paket"}
+        </button>
+      </div>
+
+      {/* Form tambah / edit */}
+      {showForm && (
+        <form onSubmit={handleSubmit} className="glass-panel p-6 rounded-2xl border border-amber-400/20 space-y-5">
+          <h3 className="font-bold text-white">{editingId !== null ? "Edit Paket" : "Tambah Paket Baru"}</h3>
+
+          {/* Nama & Harga */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm text-zinc-400 mb-1.5">Nama Paket *</label>
+              <input
+                type="text" value={form.name} onChange={(e) => set("name", e.target.value)}
+                placeholder="Contoh: Ram 2GB" required
+                className="w-full px-4 py-2.5 bg-black/30 border border-white/10 rounded-xl text-white placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-amber-400/40 focus:border-amber-400 transition-all text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-sm text-zinc-400 mb-1.5">Harga / Bulan (Rp) *</label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500 text-xs font-medium">Rp</span>
+                <input
+                  type="number" value={form.pricePerMonth} onChange={(e) => set("pricePerMonth", e.target.value)}
+                  placeholder="2000" required min="0"
+                  className="w-full pl-10 pr-4 py-2.5 bg-black/30 border border-white/10 rounded-xl text-white placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-amber-400/40 focus:border-amber-400 transition-all text-sm"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Unlimited toggle */}
+          <label className="flex items-center gap-3 cursor-pointer w-fit">
+            <div
+              onClick={() => set("isUnlimited", !form.isUnlimited)}
+              className={cn("w-11 h-6 rounded-full transition-all relative flex-shrink-0 border",
+                form.isUnlimited ? "bg-amber-400 border-amber-400" : "bg-white/10 border-white/20"
+              )}
+            >
+              <span className={cn("absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-all",
+                form.isUnlimited ? "left-5" : "left-0.5"
+              )} />
+            </div>
+            <div>
+              <span className="text-sm text-white font-medium">RAM Unlimited</span>
+              <p className="text-xs text-zinc-500">Aktifkan jika paket tidak dibatasi RAM.</p>
+            </div>
+          </label>
+
+          {/* Specs */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {!form.isUnlimited && (
+              <div>
+                <label className="block text-sm text-zinc-400 mb-1.5">RAM (MB) *</label>
+                <input
+                  type="number" value={form.ramMb} onChange={(e) => set("ramMb", e.target.value)}
+                  placeholder="1024" required={!form.isUnlimited} min="0"
+                  className="w-full px-4 py-2.5 bg-black/30 border border-white/10 rounded-xl text-white placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-amber-400/40 transition-all text-sm"
+                />
+                <p className="text-xs text-zinc-600 mt-1">1GB = 1024 MB</p>
+              </div>
+            )}
+            <div>
+              <label className="block text-sm text-zinc-400 mb-1.5">Disk (MB) *</label>
+              <input
+                type="number" value={form.diskMb} onChange={(e) => set("diskMb", e.target.value)}
+                placeholder="10240" required min="0"
+                className="w-full px-4 py-2.5 bg-black/30 border border-white/10 rounded-xl text-white placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-amber-400/40 transition-all text-sm"
+              />
+              <p className="text-xs text-zinc-600 mt-1">10GB = 10240 MB</p>
+            </div>
+            <div>
+              <label className="block text-sm text-zinc-400 mb-1.5">CPU (%)</label>
+              <input
+                type="number" value={form.cpuPercent} onChange={(e) => set("cpuPercent", e.target.value)}
+                placeholder="100" min="0"
+                className="w-full px-4 py-2.5 bg-black/30 border border-white/10 rounded-xl text-white placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-amber-400/40 transition-all text-sm"
+              />
+              <p className="text-xs text-zinc-600 mt-1">100 = 1 core penuh</p>
+            </div>
+          </div>
+
+          {/* Pterodactyl config */}
+          <div className="grid grid-cols-2 gap-4 pt-2 border-t border-white/5">
+            <div>
+              <label className="block text-sm text-zinc-400 mb-1.5">Egg ID (Pterodactyl)</label>
+              <input
+                type="number" value={form.eggId} onChange={(e) => set("eggId", e.target.value)} min="1"
+                className="w-full px-4 py-2.5 bg-black/30 border border-white/10 rounded-xl text-white placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-amber-400/40 transition-all text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-sm text-zinc-400 mb-1.5">Node ID (Pterodactyl)</label>
+              <input
+                type="number" value={form.nodeId} onChange={(e) => set("nodeId", e.target.value)} min="1"
+                className="w-full px-4 py-2.5 bg-black/30 border border-white/10 rounded-xl text-white placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-amber-400/40 transition-all text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <button
+              type="submit" disabled={isSaving}
+              className="px-6 py-2.5 bg-amber-400 hover:bg-amber-400/90 disabled:opacity-60 text-black font-bold rounded-xl transition-all text-sm flex items-center gap-2"
+            >
+              {isSaving && <span className="w-3.5 h-3.5 border-2 border-black/30 border-t-black rounded-full animate-spin" />}
+              {editingId !== null ? "Simpan Perubahan" : "Tambah Paket"}
+            </button>
+            <button type="button" onClick={() => { setShowForm(false); setEditingId(null); }}
+              className="px-4 py-2.5 bg-white/5 hover:bg-white/10 text-white rounded-xl text-sm transition-all">
+              Batal
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Tabel paket */}
+      <div className="glass-panel rounded-2xl overflow-hidden border border-white/10">
+        {isLoading ? (
+          <div className="flex items-center justify-center py-16"><LoadingSpinner /></div>
+        ) : packages.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-16 gap-3">
+            <Package className="w-12 h-12 text-zinc-700" />
+            <p className="text-muted-foreground">Belum ada paket. Tambah paket pertama.</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-white/5 bg-white/[0.02]">
+                  <th className="px-5 py-4 text-left text-xs text-muted-foreground font-medium uppercase tracking-wider">Paket</th>
+                  <th className="px-5 py-4 text-left text-xs text-muted-foreground font-medium uppercase tracking-wider">Harga</th>
+                  <th className="px-5 py-4 text-left text-xs text-muted-foreground font-medium uppercase tracking-wider">Spesifikasi</th>
+                  <th className="px-5 py-4 text-left text-xs text-muted-foreground font-medium uppercase tracking-wider">Egg / Node</th>
+                  <th className="px-5 py-4 text-left text-xs text-muted-foreground font-medium uppercase tracking-wider">Status</th>
+                  <th className="px-5 py-4 text-right text-xs text-muted-foreground font-medium uppercase tracking-wider">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {packages.map((p) => (
+                  <tr key={p.id} className="hover:bg-white/[0.02] transition-colors">
+                    <td className="px-5 py-4">
+                      <div className="flex items-center gap-2">
+                        {p.isUnlimited && <Infinity className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />}
+                        <span className="text-white font-medium">{p.name}</span>
+                      </div>
+                      {p.description && <div className="text-xs text-muted-foreground mt-0.5">{p.description}</div>}
+                    </td>
+                    <td className="px-5 py-4">
+                      <span className="font-bold text-emerald-400">{formatRupiah(p.pricePerMonth)}</span>
+                      <span className="text-xs text-muted-foreground">/bln</span>
+                    </td>
+                    <td className="px-5 py-4">
+                      <div className="flex flex-wrap gap-1.5">
+                        <span className="px-2 py-0.5 rounded-md bg-blue-400/10 text-blue-400 text-xs border border-blue-400/20">
+                          {p.isUnlimited ? "∞ RAM" : `${p.ramMb >= 1024 ? `${p.ramMb / 1024}GB` : `${p.ramMb}MB`} RAM`}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-md bg-purple-400/10 text-purple-400 text-xs border border-purple-400/20">
+                          {p.diskMb >= 1024 ? `${Math.round(p.diskMb / 1024)}GB` : `${p.diskMb}MB`} Disk
+                        </span>
+                        <span className="px-2 py-0.5 rounded-md bg-orange-400/10 text-orange-400 text-xs border border-orange-400/20">
+                          {p.cpuPercent}% CPU
+                        </span>
+                      </div>
+                    </td>
+                    <td className="px-5 py-4 text-xs text-muted-foreground">
+                      <div>Egg: {p.eggId ?? "-"}</div>
+                      <div>Node: {p.nodeId ?? "-"}</div>
+                    </td>
+                    <td className="px-5 py-4">
+                      <span className={cn("px-2.5 py-1 rounded-full text-xs font-bold border",
+                        p.isActive ? "bg-emerald-400/10 text-emerald-400 border-emerald-400/20" : "bg-red-400/10 text-red-400 border-red-400/20"
+                      )}>
+                        {p.isActive ? "Aktif" : "Nonaktif"}
+                      </span>
+                    </td>
+                    <td className="px-5 py-4">
+                      <div className="flex items-center justify-end gap-1">
+                        <button onClick={() => openEdit(p)}
+                          className="p-2 rounded-lg text-muted-foreground hover:text-amber-400 hover:bg-amber-400/10 transition-colors" title="Edit paket">
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                        <button onClick={() => toggleActive(p)}
+                          className={cn("p-2 rounded-lg transition-colors", p.isActive ? "text-emerald-400 hover:bg-emerald-400/10" : "text-zinc-500 hover:bg-white/10")}
+                          title={p.isActive ? "Nonaktifkan" : "Aktifkan"}>
+                          {p.isActive ? <ToggleRight className="w-5 h-5" /> : <ToggleLeft className="w-5 h-5" />}
+                        </button>
+                        <button onClick={() => deletePackage(p)}
+                          className="p-2 rounded-lg text-muted-foreground hover:text-red-400 hover:bg-red-400/10 transition-colors" title="Hapus paket">
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ── Owner Dashboard ───────────────────────────────────────────────────────────
 
-type Tab = "stats" | "admins" | "resellers" | "orders";
+type Tab = "stats" | "admins" | "resellers" | "orders" | "packages";
 
 function OwnerDashboard({ token, onLogout }: { token: string; onLogout: () => void }) {
   const [activeTab, setActiveTab] = useState<Tab>("stats");
@@ -660,6 +988,7 @@ function OwnerDashboard({ token, onLogout }: { token: string; onLogout: () => vo
     { id: "admins",    label: "Admin",      icon: Shield },
     { id: "resellers", label: "Reseller",   icon: Users },
     { id: "orders",    label: "Pesanan",    icon: ShoppingBag },
+    { id: "packages",  label: "Paket",      icon: Package },
   ];
 
   const handleLogout = () => {
@@ -708,6 +1037,7 @@ function OwnerDashboard({ token, onLogout }: { token: string; onLogout: () => vo
         {activeTab === "admins"    && <AdminsSection token={token} />}
         {activeTab === "resellers" && <ResellersSection token={token} />}
         {activeTab === "orders"    && <OrdersSection token={token} />}
+        {activeTab === "packages"  && <PackagesSection token={token} />}
       </div>
     </PageTransition>
   );

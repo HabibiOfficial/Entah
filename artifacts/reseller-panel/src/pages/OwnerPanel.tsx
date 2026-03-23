@@ -13,6 +13,7 @@ import {
 import { cn, formatRupiah } from "@/lib/utils";
 import { format } from "date-fns";
 import { id } from "date-fns/locale";
+import { CreateServerModal } from "@/components/ui/CreateServerModal";
 
 const API_BASE = import.meta.env.BASE_URL.replace(/\/$/, "") + "/api";
 const PANEL_URL = "https://panel-private.habibimarket.dpdns.org";
@@ -489,6 +490,7 @@ function OrdersSection({ token }: { token: string }) {
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [showPass, setShowPass] = useState<Record<number, boolean>>({});
   const [loadingId, setLoadingId] = useState<number | null>(null);
+  const [showCreateModal, setShowCreateModal] = useState(false);
   const { toast } = useToast();
   const api = makeApi(token);
 
@@ -550,15 +552,36 @@ function OrdersSection({ token }: { token: string }) {
 
   return (
     <div className="space-y-5">
+      {showCreateModal && (
+        <CreateServerModal
+          token={token}
+          createEndpoint="/owner/orders-new"
+          packagesEndpoint="/owner/packages"
+          resellersEndpoint="/owner/resellers"
+          accentColor="amber"
+          onClose={() => setShowCreateModal(false)}
+          onSuccess={() => { setShowCreateModal(false); load(); }}
+        />
+      )}
+
       {/* Header & toolbar */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold text-white">Semua Pesanan</h2>
           <p className="text-sm text-muted-foreground">Seluruh pesanan — owner bisa langsung approve & buat server.</p>
         </div>
-        <button onClick={load} className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-white transition-colors">
-          <RefreshCw className="w-4 h-4" /> Refresh
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setShowCreateModal(true)}
+            className="flex items-center gap-2 px-4 py-2 bg-amber-400 hover:bg-amber-400/90 text-black rounded-xl text-sm font-bold transition-all shadow-[0_0_12px_rgba(251,191,36,0.2)] hover:shadow-[0_0_20px_rgba(251,191,36,0.4)]"
+          >
+            <Plus className="w-4 h-4" />
+            Buat Server
+          </button>
+          <button onClick={load} className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-white transition-colors">
+            <RefreshCw className="w-4 h-4" /> Refresh
+          </button>
+        </div>
       </div>
 
       {/* Search + filter */}

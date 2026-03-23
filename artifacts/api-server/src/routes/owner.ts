@@ -196,6 +196,48 @@ router.get("/owner/orders", async (req, res): Promise<void> => {
   res.json(orders);
 });
 
+// ── Create order directly (owner) ────────────────────────────────────────────
+
+router.post("/owner/orders-new", async (req, res): Promise<void> => {
+  const { packageId, customerName, customerEmail, customerWhatsapp, serverName, notes, resellerId } = req.body;
+
+  if (!packageId || !customerName || !customerEmail || !serverName) {
+    res.status(400).json({ error: "packageId, customerName, customerEmail, serverName wajib diisi." });
+    return;
+  }
+
+  const [pkg] = await db.select().from(packagesTable).where(eq(packagesTable.id, Number(packageId)));
+  if (!pkg || !pkg.isActive) { res.status(400).json({ error: "Paket tidak tersedia." }); return; }
+  if (!pkg.eggId || !pkg.nodeId) { res.status(400).json({ error: "Paket belum dikonfigurasi egg/node Pterodactyl." }); return; }
+
+  const finalResellerId = resellerId ? Number(resellerId) : null;
+
+  const [order] = await db.insert(ordersTable).values({
+    packageId: pkg.id, resellerId: finalResellerId,
+    customerName: customerName.trim(), customerEmail: customerEmail.trim(),
+    customerWhatsapp: customerWhatsapp || null,
+    serverName: serverName.trim(), notes: notes || null, status: "pending",
+  }).returning();
+
+  try {
+    const { user: pteroUser, password } = await getOrCreateUser(customerEmail.trim(), customerName.trim());
+    const server = await createServer({
+      name: serverName.trim(), userId: pteroUser.id,
+      eggId: pkg.eggId, nodeId: pkg.nodeId,
+      ramMb: pkg.ramMb, diskMb: pkg.diskMb,
+      cpuPercent: pkg.cpuPercent, isUnlimited: pkg.isUnlimited,
+    });
+    await db.update(ordersTable).set({
+      status: "approved", pterodactylServerId: server.id,
+      pterodactylServerUuid: server.uuid, pterodactylUserPassword: password,
+    }).where(eq(ordersTable.id, order.id));
+
+    res.status(201).json({ orderId: order.id, serverUuid: server.uuid, password, packageName: pkg.name });
+  } catch (err: any) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
 // ── Order Actions (Owner) ─────────────────────────────────────────────────────
 
 const ownerPkgFields = {

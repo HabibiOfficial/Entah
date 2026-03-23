@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback } from "react";
 import { format } from "date-fns";
 import { id } from "date-fns/locale";
-import { Check, X, Server, Loader2, Trash2, Copy, Eye, EyeOff, Search, RefreshCw, ExternalLink, ChevronDown, Filter } from "lucide-react";
+import { Check, X, Server, Loader2, Trash2, Copy, Eye, EyeOff, Search, RefreshCw, ExternalLink, ChevronDown, Filter, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
+import { CreateServerModal } from "@/components/ui/CreateServerModal";
 
 const API_BASE = import.meta.env.BASE_URL.replace(/\/$/, "") + "/api";
 const PANEL_URL = "https://panel-private.habibimarket.dpdns.org";
@@ -58,6 +59,7 @@ export function OrdersTab({ token }: OrdersTabProps) {
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [showPass, setShowPass]   = useState<Record<number, boolean>>({});
   const [loadingId, setLoadingId] = useState<number | null>(null);
+  const [showCreateModal, setShowCreateModal] = useState(false);
   const { toast } = useToast();
 
   const load = useCallback(async () => {
@@ -128,6 +130,18 @@ export function OrdersTab({ token }: OrdersTabProps) {
 
   return (
     <div className="space-y-4">
+      {showCreateModal && (
+        <CreateServerModal
+          token={token}
+          createEndpoint="/admin/orders-new"
+          packagesEndpoint="/admin/packages"
+          resellersEndpoint="/admin/resellers"
+          accentColor="blue"
+          onClose={() => setShowCreateModal(false)}
+          onSuccess={() => { setShowCreateModal(false); load(); }}
+        />
+      )}
+
       {/* Toolbar */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
@@ -141,6 +155,13 @@ export function OrdersTab({ token }: OrdersTabProps) {
           />
         </div>
         <div className="flex gap-2">
+          <button
+            onClick={() => setShowCreateModal(true)}
+            className="flex items-center gap-2 px-4 py-2.5 bg-primary hover:bg-primary/90 text-white rounded-xl text-sm font-semibold transition-all shadow-[0_0_12px_rgba(0,255,255,0.15)] hover:shadow-[0_0_20px_rgba(0,255,255,0.3)]"
+          >
+            <Plus className="w-4 h-4" />
+            <span className="hidden sm:inline">Buat Server</span>
+          </button>
           <div className="relative">
             <Filter className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-zinc-500 pointer-events-none" />
             <select

@@ -6,6 +6,14 @@ import { useToast } from "@/hooks/use-toast";
 const API_BASE = import.meta.env.BASE_URL.replace(/\/$/, "") + "/api";
 const BASE_URL = import.meta.env.BASE_URL;
 
+function buildWaUrl(number: string, orderId?: number): string {
+  const clean = number.replace(/\D/g, "");
+  const msg = orderId
+    ? `Halo Admin, saya sudah melakukan transfer untuk Pesanan #${orderId}. Mohon dikonfirmasi. Terima kasih 🙏`
+    : `Halo Admin, saya ingin mengkonfirmasi pembayaran saya.`;
+  return `https://wa.me/${clean}?text=${encodeURIComponent(msg)}`;
+}
+
 function resolveAssetUrl(url: string | null | undefined): string | null {
   if (!url) return null;
   if (url.startsWith("http://") || url.startsWith("https://")) return url;
@@ -39,6 +47,7 @@ interface Props { orderId?: number; className?: string }
 export function PaymentInfo({ orderId, className }: Props) {
   const [methods, setMethods] = useState<PaymentMethod[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [waNumber, setWaNumber] = useState("628131919213");
   const { toast } = useToast();
 
   useEffect(() => {
@@ -46,6 +55,10 @@ export function PaymentInfo({ orderId, className }: Props) {
       .then((r) => r.json())
       .then((data) => { setMethods(data); setIsLoading(false); })
       .catch(() => setIsLoading(false));
+    fetch(`${API_BASE}/site-settings`)
+      .then((r) => r.json())
+      .then((data) => { if (data?.whatsapp_number) setWaNumber(data.whatsapp_number); })
+      .catch(() => {});
   }, []);
 
   const copy = (text: string, label: string) => {
@@ -113,8 +126,22 @@ export function PaymentInfo({ orderId, className }: Props) {
         })}
       </div>
 
+      {/* WhatsApp Confirmation Button */}
+      <a
+        href={buildWaUrl(waNumber, orderId)}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="flex items-center justify-center gap-3 w-full py-4 px-6 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] transition-all duration-200 shadow-[0_0_20px_rgba(52,211,153,0.35)] hover:shadow-[0_0_30px_rgba(52,211,153,0.55)] group"
+      >
+        <MessageCircle className="w-5 h-5 text-white shrink-0 group-hover:scale-110 transition-transform" />
+        <div className="text-left">
+          <p className="text-white font-bold text-sm leading-tight">Sudah Transfer? Konfirmasi via WhatsApp</p>
+          <p className="text-emerald-100/80 text-xs">Kirim bukti pembayaran ke admin sekarang</p>
+        </div>
+      </a>
+
       <p className="text-xs text-zinc-500 text-center pt-1">
-        Setelah transfer, admin akan memverifikasi dan mengaktifkan server Anda.
+        Setelah konfirmasi, owner akan memverifikasi dan mengaktifkan server Anda.
       </p>
     </div>
   );

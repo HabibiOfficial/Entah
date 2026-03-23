@@ -195,6 +195,87 @@ router.get("/owner/orders", async (req, res): Promise<void> => {
   res.json(orders);
 });
 
+// ── Package Management ────────────────────────────────────────────────────────
+
+// List all packages
+router.get("/owner/packages", async (req, res): Promise<void> => {
+  const packages = await db
+    .select()
+    .from(packagesTable)
+    .orderBy(asc(packagesTable.pricePerMonth));
+  res.json(packages);
+});
+
+// Create package
+router.post("/owner/packages", async (req, res): Promise<void> => {
+  const { name, description, ramMb, diskMb, cpuPercent, pricePerMonth, isUnlimited, eggId, nodeId } = req.body;
+  if (!name || pricePerMonth == null || ramMb == null || diskMb == null || cpuPercent == null) {
+    res.status(400).json({ error: "name, pricePerMonth, ramMb, diskMb, cpuPercent wajib diisi." });
+    return;
+  }
+  const [pkg] = await db
+    .insert(packagesTable)
+    .values({
+      name: name.trim(),
+      description: description || null,
+      ramMb: Number(ramMb),
+      diskMb: Number(diskMb),
+      cpuPercent: Number(cpuPercent),
+      pricePerMonth: Number(pricePerMonth),
+      isUnlimited: Boolean(isUnlimited),
+      eggId: eggId ? Number(eggId) : 15,
+      nodeId: nodeId ? Number(nodeId) : 2,
+    })
+    .returning();
+  res.status(201).json(pkg);
+});
+
+// Update package
+router.patch("/owner/packages/:id", async (req, res): Promise<void> => {
+  const id = parseInt(req.params.id);
+  if (isNaN(id)) { res.status(400).json({ error: "ID tidak valid." }); return; }
+
+  const { name, description, ramMb, diskMb, cpuPercent, pricePerMonth, isUnlimited, isActive, eggId, nodeId } = req.body;
+  const updates: Record<string, any> = {};
+  if (name !== undefined) updates.name = name.trim();
+  if (description !== undefined) updates.description = description || null;
+  if (ramMb !== undefined) updates.ramMb = Number(ramMb);
+  if (diskMb !== undefined) updates.diskMb = Number(diskMb);
+  if (cpuPercent !== undefined) updates.cpuPercent = Number(cpuPercent);
+  if (pricePerMonth !== undefined) updates.pricePerMonth = Number(pricePerMonth);
+  if (isUnlimited !== undefined) updates.isUnlimited = Boolean(isUnlimited);
+  if (isActive !== undefined) updates.isActive = Boolean(isActive);
+  if (eggId !== undefined) updates.eggId = Number(eggId);
+  if (nodeId !== undefined) updates.nodeId = Number(nodeId);
+
+  if (Object.keys(updates).length === 0) {
+    res.status(400).json({ error: "Tidak ada data yang diupdate." });
+    return;
+  }
+
+  const [updated] = await db.update(packagesTable).set(updates).where(eq(packagesTable.id, id)).returning();
+  if (!updated) { res.status(404).json({ error: "Paket tidak ditemukan." }); return; }
+  res.json(updated);
+});
+
+// Delete package
+router.delete("/owner/packages/:id", async (req, res): Promise<void> => {
+  const id = parseInt(req.params.id);
+  if (isNaN(id)) { res.status(400).json({ error: "ID tidak valid." }); return; }
+  try {
+    await db.delete(packagesTable).where(eq(packagesTable.id, id));
+    res.sendStatus(204);
+  } catch (err: any) {
+    if (err.code === "23503") {
+      res.status(409).json({ error: "Paket tidak bisa dihapus karena ada pesanan yang menggunakan paket ini." });
+    } else {
+      res.status(500).json({ error: err.message });
+    }
+  }
+});
+
+// ── Reset admin password ───────────────────────────────────────────────────────
+
 // Reset admin password
 router.post("/owner/admins/:id/reset-password", async (req, res): Promise<void> => {
   const id = parseInt(req.params.id);

@@ -14,10 +14,10 @@
   --color-popover: hsl(230 25% 10%);
   --color-popover-foreground: hsl(210 40% 98%);
   
-  --color-primary: hsl(190 100% 50%); /* Neon Cyan */
-  --color-primary-foreground: hsl(230 25% 6%);
+  --color-primary: hsl(213 80% 60%); /* Soft Blue */
+  --color-primary-foreground: hsl(0 0% 100%);
   
-  --color-secondary: hsl(250 100% 65%); /* Bright Purple */
+  --color-secondary: hsl(255 60% 65%); /* Soft Violet */
   --color-secondary-foreground: hsl(210 40% 98%);
   
   --color-muted: hsl(230 20% 16%);
@@ -31,7 +31,7 @@
   
   --color-border: hsl(230 20% 18%);
   --color-input: hsl(230 20% 18%);
-  --color-ring: hsl(190 100% 50%);
+  --color-ring: hsl(213 80% 60%);
   
   --radius-xl: 1rem;
   --radius-lg: 0.75rem;

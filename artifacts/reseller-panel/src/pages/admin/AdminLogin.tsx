@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { PageTransition } from "@/components/ui/PageTransition";
-import { Lock, ArrowRight, User, Eye, EyeOff } from "lucide-react";
+import { Lock, ArrowRight, User, Eye, EyeOff, Crown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useLocation } from "wouter";
 
 const API_BASE = import.meta.env.BASE_URL.replace(/\/$/, "") + "/api";
 
@@ -15,6 +16,7 @@ export function AdminLogin({ onLogin }: AdminLoginProps) {
   const [showPass, setShowPass] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
+  const [, setLocation] = useLocation();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -88,15 +90,25 @@ export function AdminLogin({ onLogin }: AdminLoginProps) {
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full py-4 bg-primary hover:bg-primary/90 disabled:opacity-60 text-background font-bold rounded-xl flex items-center justify-center gap-2 transition-colors shadow-lg shadow-primary/20 mt-2"
+            className="w-full py-4 bg-primary hover:bg-primary/90 disabled:opacity-60 text-white font-bold rounded-xl flex items-center justify-center gap-2 transition-colors shadow-lg shadow-primary/20 mt-2"
           >
             {isLoading ? (
-              <span className="w-5 h-5 border-2 border-background/30 border-t-background rounded-full animate-spin" />
+              <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
             ) : (
               <>Masuk <ArrowRight className="w-5 h-5" /></>
             )}
           </button>
         </form>
+
+        <div className="mt-6 pt-5 border-t border-white/10 text-center">
+          <button
+            onClick={() => setLocation("/owner")}
+            className="inline-flex items-center gap-2 text-sm text-amber-400/70 hover:text-amber-400 transition-colors"
+          >
+            <Crown className="w-4 h-4" />
+            Login sebagai Owner
+          </button>
+        </div>
       </div>
     </PageTransition>
   );

@@ -3,6 +3,7 @@ import { db, adminsTable, resellersTable, ordersTable, packagesTable } from "@wo
 import { eq, count, asc, desc } from "drizzle-orm";
 import { hashPassword, verifyPassword } from "../lib/auth";
 import { requireOwnerAuth } from "../lib/adminAuth";
+import { getOrCreateUser, createServer } from "../lib/pterodactyl";
 
 const router: IRouter = Router();
 
@@ -193,6 +194,87 @@ router.get("/owner/orders", async (req, res): Promise<void> => {
     .leftJoin(adminsTable, eq(resellersTable.adminId, adminsTable.id))
     .orderBy(desc(ordersTable.createdAt));
   res.json(orders);
+});
+
+// ── Order Actions (Owner) ─────────────────────────────────────────────────────
+
+const ownerPkgFields = {
+  id: packagesTable.id,
+  name: packagesTable.name,
+  ramMb: packagesTable.ramMb,
+  diskMb: packagesTable.diskMb,
+  cpuPercent: packagesTable.cpuPercent,
+  isUnlimited: packagesTable.isUnlimited,
+  eggId: packagesTable.eggId,
+  nodeId: packagesTable.nodeId,
+};
+
+// Approve order & create Pterodactyl server
+router.post("/owner/orders/:id/approve", async (req, res): Promise<void> => {
+  const id = parseInt(req.params.id);
+  if (isNaN(id)) { res.status(400).json({ error: "ID tidak valid." }); return; }
+
+  const [order] = await db
+    .select({
+      id: ordersTable.id, status: ordersTable.status,
+      customerEmail: ordersTable.customerEmail, customerName: ordersTable.customerName,
+      serverName: ordersTable.serverName, package: ownerPkgFields,
+    })
+    .from(ordersTable)
+    .innerJoin(packagesTable, eq(ordersTable.packageId, packagesTable.id))
+    .where(eq(ordersTable.id, id));
+
+  if (!order) { res.status(404).json({ error: "Pesanan tidak ditemukan." }); return; }
+  if (order.status !== "pending") { res.status(400).json({ error: "Pesanan sudah diproses." }); return; }
+
+  const pkg = order.package;
+  if (!pkg.eggId || !pkg.nodeId) {
+    res.status(400).json({ error: "Paket belum dikonfigurasi egg/node Pterodactyl." });
+    return;
+  }
+
+  try {
+    const { user: pteroUser, password } = await getOrCreateUser(order.customerEmail, order.customerName);
+    const server = await createServer({
+      name: order.serverName,
+      userId: pteroUser.id,
+      eggId: pkg.eggId,
+      nodeId: pkg.nodeId,
+      ramMb: pkg.ramMb,
+      diskMb: pkg.diskMb,
+      cpuPercent: pkg.cpuPercent,
+      isUnlimited: pkg.isUnlimited,
+    });
+
+    await db.update(ordersTable).set({
+      status: "approved",
+      pterodactylServerId: server.id,
+      pterodactylServerUuid: server.uuid,
+      pterodactylUserPassword: password,
+    }).where(eq(ordersTable.id, id));
+
+    res.json({ success: true, serverId: server.id, uuid: server.uuid, password });
+  } catch (err: any) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// Reject order
+router.post("/owner/orders/:id/reject", async (req, res): Promise<void> => {
+  const id = parseInt(req.params.id);
+  if (isNaN(id)) { res.status(400).json({ error: "ID tidak valid." }); return; }
+  const [updated] = await db.update(ordersTable).set({ status: "rejected" }).where(eq(ordersTable.id, id)).returning();
+  if (!updated) { res.status(404).json({ error: "Pesanan tidak ditemukan." }); return; }
+  res.json({ success: true });
+});
+
+// Delete order
+router.delete("/owner/orders/:id", async (req, res): Promise<void> => {
+  const id = parseInt(req.params.id);
+  if (isNaN(id)) { res.status(400).json({ error: "ID tidak valid." }); return; }
+  const deleted = await db.delete(ordersTable).where(eq(ordersTable.id, id)).returning();
+  if (deleted.length === 0) { res.status(404).json({ error: "Pesanan tidak ditemukan." }); return; }
+  res.sendStatus(204);
 });
 
 // ── Package Management ────────────────────────────────────────────────────────

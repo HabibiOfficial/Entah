@@ -476,174 +476,267 @@ function ResellersSection({ token }: { token: string }) {
 // ── Orders Section ────────────────────────────────────────────────────────────
 
 const statusConfig: Record<string, { label: string; cls: string }> = {
-  approved: { label: "DISETUJUI", cls: "bg-emerald-400/10 text-emerald-400 border-emerald-400/20" },
-  pending:  { label: "PENDING",   cls: "bg-yellow-400/10 text-yellow-400 border-yellow-400/20"   },
-  rejected: { label: "DITOLAK",  cls: "bg-red-400/10    text-red-400    border-red-400/20"       },
+  approved: { label: "AKTIF",   cls: "bg-emerald-400/10 text-emerald-400 border-emerald-400/20" },
+  pending:  { label: "PENDING", cls: "bg-yellow-400/10 text-yellow-400 border-yellow-400/20"   },
+  rejected: { label: "DITOLAK", cls: "bg-red-400/10 text-red-400 border-red-400/20"            },
 };
 
 function OrdersSection({ token }: { token: string }) {
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [filterStatus, setFilterStatus] = useState<"all" | "pending" | "approved" | "rejected">("all");
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [showPass, setShowPass] = useState<Record<number, boolean>>({});
+  const [loadingId, setLoadingId] = useState<number | null>(null);
   const { toast } = useToast();
   const api = makeApi(token);
 
   const load = useCallback(async () => {
     setIsLoading(true);
     try { setOrders(await api("/owner/orders")); }
+    catch (err: any) { toast({ title: "Gagal memuat", description: err.message, variant: "destructive" }); }
     finally { setIsLoading(false); }
   }, []);
   useEffect(() => { load(); }, [load]);
 
-  const q = search.toLowerCase().trim();
-  const filtered = q
-    ? orders.filter((o) => [o.customerName, o.customerEmail, o.serverName, o.packageName, o.resellerUsername, o.adminName].some((f) => f?.toLowerCase().includes(q)))
-    : orders;
-
-  const copy = (text: string) => {
-    navigator.clipboard.writeText(text);
-    toast({ title: "Disalin!", duration: 1500 });
+  const approve = async (o: OrderRow) => {
+    setLoadingId(o.id);
+    try {
+      await api(`/owner/orders/${o.id}/approve`, { method: "POST" });
+      toast({ title: "Berhasil!", description: "Pesanan disetujui & server dibuat di Pterodactyl." });
+      load();
+    } catch (err: any) {
+      toast({ title: "Gagal approve", description: err.message, variant: "destructive" });
+    } finally { setLoadingId(null); }
   };
 
+  const reject = async (o: OrderRow) => {
+    setLoadingId(o.id);
+    try {
+      await api(`/owner/orders/${o.id}/reject`, { method: "POST" });
+      toast({ title: "Pesanan ditolak.", description: `Order #${o.id} telah ditolak.` });
+      load();
+    } catch (err: any) {
+      toast({ title: "Gagal reject", description: err.message, variant: "destructive" });
+    } finally { setLoadingId(null); }
+  };
+
+  const remove = async (o: OrderRow) => {
+    if (!confirm(`Hapus pesanan #${o.id} (${o.serverName})? Tindakan ini tidak bisa dibatalkan.`)) return;
+    setLoadingId(o.id);
+    try {
+      await api(`/owner/orders/${o.id}`, { method: "DELETE" });
+      toast({ title: "Dihapus", description: `Pesanan #${o.id} telah dihapus.` });
+      setExpandedId(null);
+      load();
+    } catch (err: any) {
+      toast({ title: "Gagal hapus", description: err.message, variant: "destructive" });
+    } finally { setLoadingId(null); }
+  };
+
+  const copy = (text: string, label: string) => {
+    navigator.clipboard.writeText(text);
+    toast({ title: "Tersalin!", description: `${label} disalin ke clipboard.`, duration: 1500 });
+  };
+
+  const q = search.toLowerCase().trim();
+  const filtered = orders.filter((o) => {
+    const matchSearch = !q || [o.customerName, o.customerEmail, o.serverName, o.packageName, o.resellerUsername, o.adminName]
+      .some((f) => f?.toLowerCase().includes(q));
+    const matchStatus = filterStatus === "all" || o.status === filterStatus;
+    return matchSearch && matchStatus;
+  });
+
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4 flex-wrap">
+    <div className="space-y-5">
+      {/* Header & toolbar */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold text-white">Semua Pesanan</h2>
-          <p className="text-sm text-muted-foreground">Seluruh pesanan dari semua admin dan reseller.</p>
+          <p className="text-sm text-muted-foreground">Seluruh pesanan — owner bisa langsung approve & buat server.</p>
         </div>
-        <div className="flex items-center gap-3">
-          <div className="relative">
-            <input
-              type="text"
-              placeholder="Cari pesanan..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 pr-4 py-2 bg-black/30 border border-white/10 rounded-xl text-white placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-primary/40 text-sm w-56"
-            />
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500 text-xs">🔍</span>
-          </div>
-          <button onClick={load} className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-white transition-colors px-3 py-2">
-            <RefreshCw className="w-4 h-4" />
-          </button>
-        </div>
+        <button onClick={load} className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-white transition-colors">
+          <RefreshCw className="w-4 h-4" /> Refresh
+        </button>
       </div>
 
-      <div className="glass-panel rounded-2xl overflow-hidden border border-white/10">
-        {isLoading ? (
-          <div className="flex items-center justify-center py-16"><LoadingSpinner /></div>
-        ) : filtered.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 gap-3">
-            <ShoppingBag className="w-12 h-12 text-zinc-700" />
-            <p className="text-muted-foreground">Tidak ada pesanan ditemukan.</p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-white/5 bg-white/[0.02]">
-                  <th className="px-6 py-4 text-left text-xs text-muted-foreground font-medium uppercase tracking-wider w-8"></th>
-                  <th className="px-6 py-4 text-left text-xs text-muted-foreground font-medium uppercase tracking-wider">Pelanggan</th>
-                  <th className="px-6 py-4 text-left text-xs text-muted-foreground font-medium uppercase tracking-wider">Reseller / Admin</th>
-                  <th className="px-6 py-4 text-left text-xs text-muted-foreground font-medium uppercase tracking-wider">Paket</th>
-                  <th className="px-6 py-4 text-left text-xs text-muted-foreground font-medium uppercase tracking-wider">Tanggal</th>
-                  <th className="px-6 py-4 text-left text-xs text-muted-foreground font-medium uppercase tracking-wider">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5">
-                {filtered.map((o) => {
-                  const sc = statusConfig[o.status] || { label: o.status, cls: "bg-zinc-400/10 text-zinc-400 border-zinc-400/20" };
-                  const isExpanded = expandedId === o.id;
-                  return (
-                    <>
-                      <tr
-                        key={o.id}
-                        className="hover:bg-white/[0.02] transition-colors cursor-pointer"
-                        onClick={() => setExpandedId(isExpanded ? null : o.id)}
-                      >
-                        <td className="px-4 py-4 text-muted-foreground">
-                          {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-                        </td>
-                        <td className="px-6 py-4">
-                          <div className="text-white font-medium">{o.customerName}</div>
-                          <div className="text-xs text-muted-foreground">{o.customerEmail}</div>
-                        </td>
-                        <td className="px-6 py-4">
-                          <div className="font-mono text-primary text-xs">{o.resellerUsername || "-"}</div>
-                          <div className="text-xs text-amber-400">{o.adminName || "Tanpa admin"}</div>
-                        </td>
-                        <td className="px-6 py-4 text-white">{o.packageName}</td>
-                        <td className="px-6 py-4 text-muted-foreground text-xs">{format(new Date(o.createdAt), "d MMM yyyy", { locale: id })}</td>
-                        <td className="px-6 py-4">
-                          <span className={cn("px-2 py-1 rounded-full text-xs font-bold border", sc.cls)}>{sc.label}</span>
-                        </td>
-                      </tr>
-                      {isExpanded && (
-                        <tr key={`exp-${o.id}`} className="bg-white/[0.02]">
-                          <td colSpan={6} className="px-8 py-5 border-b border-white/5">
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
-                              {[
-                                { label: "Server", value: o.serverName },
-                                { label: "Email", value: o.customerEmail },
-                                { label: "WhatsApp", value: o.customerWhatsapp || "-" },
-                              ].map((f) => (
-                                <div key={f.label}>
-                                  <div className="text-zinc-500 text-xs mb-1">{f.label}</div>
-                                  <div className="text-white">{f.value}</div>
-                                </div>
-                              ))}
-                              {o.status === "approved" && o.pterodactylServerUuid && (
-                                <>
-                                  <div>
-                                    <div className="text-zinc-500 text-xs mb-1">Panel URL</div>
-                                    <div className="flex items-center gap-2">
-                                      <span className="font-mono text-xs text-blue-400 truncate">{PANEL_URL}</span>
-                                      <button onClick={(e) => { e.stopPropagation(); copy(PANEL_URL); }} className="text-muted-foreground hover:text-white flex-shrink-0">
-                                        <Server className="w-3.5 h-3.5" />
-                                      </button>
-                                    </div>
-                                  </div>
-                                  <div>
-                                    <div className="text-zinc-500 text-xs mb-1">UUID Server</div>
-                                    <div className="flex items-center gap-2">
-                                      <span className="font-mono text-xs text-muted-foreground truncate">{o.pterodactylServerUuid}</span>
-                                      <button onClick={(e) => { e.stopPropagation(); copy(o.pterodactylServerUuid!); }} className="text-muted-foreground hover:text-white flex-shrink-0">
-                                        <Server className="w-3.5 h-3.5" />
-                                      </button>
-                                    </div>
-                                  </div>
-                                  {o.pterodactylUserPassword && (
-                                    <div>
-                                      <div className="text-zinc-500 text-xs mb-1">Password Panel</div>
-                                      <div className="flex items-center gap-2">
-                                        <span className="font-mono text-xs text-white">
-                                          {showPass[o.id] ? o.pterodactylUserPassword : "••••••••"}
-                                        </span>
-                                        <button onClick={(e) => { e.stopPropagation(); setShowPass((p) => ({ ...p, [o.id]: !p[o.id] })); }} className="text-muted-foreground hover:text-white">
-                                          {showPass[o.id] ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                                        </button>
-                                        <button onClick={(e) => { e.stopPropagation(); copy(o.pterodactylUserPassword!); }} className="text-muted-foreground hover:text-white">
-                                          <Server className="w-3.5 h-3.5" />
-                                        </button>
-                                      </div>
-                                    </div>
-                                  )}
-                                </>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      )}
-                    </>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
+      {/* Search + filter */}
+      <div className="flex flex-col sm:flex-row gap-3">
+        <div className="relative flex-1">
+          <Server className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
+          <input
+            type="text" placeholder="Cari nama, email, server, reseller..."
+            value={search} onChange={(e) => setSearch(e.target.value)}
+            className="w-full pl-9 pr-4 py-2.5 bg-black/30 border border-white/10 rounded-xl text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all"
+          />
+        </div>
+        <select
+          value={filterStatus} onChange={(e) => setFilterStatus(e.target.value as any)}
+          className="px-4 py-2.5 bg-black/30 border border-white/10 rounded-xl text-sm text-white focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer"
+        >
+          <option value="all">Semua Status</option>
+          <option value="pending">Pending</option>
+          <option value="approved">Aktif</option>
+          <option value="rejected">Ditolak</option>
+        </select>
       </div>
+
+      <p className="text-xs text-muted-foreground">
+        Menampilkan <span className="text-white font-medium">{filtered.length}</span> dari {orders.length} pesanan
+      </p>
+
+      {/* List */}
+      {isLoading ? (
+        <div className="flex items-center justify-center py-20"><LoadingSpinner size="lg" /></div>
+      ) : filtered.length === 0 ? (
+        <div className="glass-panel rounded-2xl py-16 text-center border border-white/10">
+          <ShoppingBag className="w-12 h-12 text-zinc-700 mx-auto mb-3" />
+          <p className="text-muted-foreground">{search || filterStatus !== "all" ? "Tidak ada pesanan yang cocok." : "Belum ada pesanan masuk."}</p>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {filtered.map((o) => {
+            const sc = statusConfig[o.status] || { label: o.status, cls: "bg-zinc-400/10 text-zinc-400 border-zinc-400/20" };
+            const isExpanded = expandedId === o.id;
+            const isBusy = loadingId === o.id;
+
+            return (
+              <div key={o.id} className="glass-panel rounded-2xl overflow-hidden border border-white/10">
+                {/* Row header */}
+                <button
+                  onClick={() => setExpandedId(isExpanded ? null : o.id)}
+                  className="w-full flex items-center gap-3 p-4 text-left hover:bg-white/[0.02] transition-colors"
+                >
+                  <span className="text-xs font-mono text-zinc-500 w-8 shrink-0">#{o.id}</span>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-white font-semibold text-sm">{o.serverName}</span>
+                      <span className={cn("px-2 py-0.5 rounded-full text-xs font-bold border", sc.cls)}>{sc.label}</span>
+                    </div>
+                    <div className="text-xs text-zinc-500 mt-0.5 truncate">
+                      {o.customerName} · {o.customerEmail} · <span className="text-primary/70">{o.packageName}</span>
+                      {o.resellerUsername && <span className="text-secondary/60"> · @{o.resellerUsername}</span>}
+                      {o.adminName && <span className="text-amber-400/60"> · {o.adminName}</span>}
+                    </div>
+                  </div>
+                  <span className="text-xs text-zinc-600 shrink-0 hidden sm:block">
+                    {format(new Date(o.createdAt), "d MMM yy", { locale: id })}
+                  </span>
+                  {/* Quick approve/reject for pending */}
+                  {o.status === "pending" && (
+                    <div className="flex gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+                      <button
+                        onClick={() => approve(o)} disabled={isBusy}
+                        className="p-1.5 rounded-lg bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30 transition-colors disabled:opacity-50"
+                        title="Setujui & buat server"
+                      >
+                        {isBusy ? <span className="w-4 h-4 border-2 border-emerald-400/30 border-t-emerald-400 rounded-full animate-spin block" /> : <CheckCircle className="w-4 h-4" />}
+                      </button>
+                      <button
+                        onClick={() => reject(o)} disabled={isBusy}
+                        className="p-1.5 rounded-lg bg-red-500/20 text-red-400 hover:bg-red-500/30 transition-colors disabled:opacity-50"
+                        title="Tolak"
+                      >
+                        <XCircle className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+                  <ChevronDown className={cn("w-4 h-4 text-zinc-600 shrink-0 transition-transform", isExpanded && "rotate-180")} />
+                </button>
+
+                {/* Expanded detail */}
+                {isExpanded && (
+                  <div className="border-t border-white/5 p-5 space-y-4">
+                    {/* Info grid */}
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
+                      {[
+                        { label: "Nama Pelanggan", val: o.customerName },
+                        { label: "WhatsApp", val: o.customerWhatsapp || "-" },
+                        { label: "Tanggal Order", val: format(new Date(o.createdAt), "d MMM yyyy, HH:mm", { locale: id }) },
+                        { label: "Paket", val: o.packageName },
+                        { label: "Reseller", val: o.resellerUsername ? `@${o.resellerUsername}` : "-" },
+                        { label: "Admin", val: o.adminName || "-" },
+                      ].map((f) => (
+                        <div key={f.label}>
+                          <p className="text-xs text-zinc-500 mb-0.5">{f.label}</p>
+                          <p className="text-white font-medium">{f.val}</p>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Credentials for approved */}
+                    {o.status === "approved" && o.pterodactylServerUuid && (
+                      <div className="bg-black/30 rounded-xl p-4 border border-emerald-500/20 space-y-3">
+                        <p className="text-xs font-bold text-emerald-400 uppercase tracking-wider">Kredensial Pterodactyl</p>
+
+                        {[
+                          { label: "Panel URL", val: PANEL_URL },
+                          { label: "Email Login", val: o.customerEmail },
+                          { label: "UUID Server", val: o.pterodactylServerUuid },
+                        ].map((f) => (
+                          <div key={f.label} className="flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="text-xs text-zinc-500">{f.label}</p>
+                              <code className="text-sm text-white font-mono truncate block">{f.val}</code>
+                            </div>
+                            <button onClick={() => copy(f.val, f.label)}
+                              className="shrink-0 p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-muted-foreground hover:text-white transition-colors">
+                              <Server className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ))}
+
+                        {o.pterodactylUserPassword && (
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="text-xs text-zinc-500">Password</p>
+                              <code className="text-sm text-emerald-400 font-mono tracking-wider">
+                                {showPass[o.id] ? o.pterodactylUserPassword : "•".repeat(Math.min(o.pterodactylUserPassword.length, 12))}
+                              </code>
+                            </div>
+                            <div className="flex gap-1 shrink-0">
+                              <button onClick={() => setShowPass((p) => ({ ...p, [o.id]: !p[o.id] }))}
+                                className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-muted-foreground hover:text-white transition-colors">
+                                {showPass[o.id] ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                              </button>
+                              <button onClick={() => copy(o.pterodactylUserPassword!, "Password")}
+                                className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-muted-foreground hover:text-white transition-colors">
+                                <Server className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Action buttons */}
+                    <div className="flex gap-2 flex-wrap pt-2 border-t border-white/5">
+                      {o.status === "pending" && (
+                        <>
+                          <button onClick={() => approve(o)} disabled={isBusy}
+                            className="flex items-center gap-2 px-4 py-2 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 border border-emerald-500/30 rounded-xl text-sm font-medium transition-all disabled:opacity-50">
+                            {isBusy ? <span className="w-4 h-4 border-2 border-emerald-400/30 border-t-emerald-400 rounded-full animate-spin" /> : <CheckCircle className="w-4 h-4" />}
+                            Setujui & Buat Server
+                          </button>
+                          <button onClick={() => reject(o)} disabled={isBusy}
+                            className="flex items-center gap-2 px-4 py-2 bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/30 rounded-xl text-sm font-medium transition-all disabled:opacity-50">
+                            <XCircle className="w-4 h-4" /> Tolak
+                          </button>
+                        </>
+                      )}
+                      <button onClick={() => remove(o)} disabled={isBusy}
+                        className="flex items-center gap-2 px-4 py-2 bg-red-900/20 hover:bg-red-900/30 text-red-500 border border-red-900/30 rounded-xl text-sm font-medium transition-all disabled:opacity-50 ml-auto">
+                        <Trash2 className="w-4 h-4" /> Hapus Pesanan
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

@@ -49,18 +49,26 @@ const faqs = [
   { q: "Apa itu Pterodactyl?", a: "Pterodactyl adalah panel manajemen game server open-source yang populer. Kamu bisa mengakses, mulai, hentikan, dan kelola server langsung dari browser." },
 ];
 
-const WHATSAPP_NUMBER = "6281234567890";
+const DEFAULT_WA = "628131919213";
 
 export function Home() {
   const { data: packages, isLoading, error } = useListPackages();
   const [, setLocation] = useLocation();
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [products, setProducts] = useState<DigitalProduct[]>([]);
+  const [waNumber, setWaNumber] = useState(DEFAULT_WA);
 
   useEffect(() => {
     fetch(`${API_BASE}/products`)
       .then((r) => r.ok ? r.json() : [])
       .then(setProducts)
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    fetch(`${API_BASE}/site-settings`)
+      .then((r) => r.ok ? r.json() : {})
+      .then((s) => { if (s.whatsapp_number) setWaNumber(s.whatsapp_number); })
       .catch(() => {});
   }, []);
 
@@ -278,7 +286,7 @@ export function Home() {
                         <p className="text-xs text-muted-foreground">sekali bayar</p>
                       </div>
                       <a
-                        href={`https://wa.me/${WHATSAPP_NUMBER}?text=Halo%2C%20saya%20ingin%20membeli%20produk%20${encodeURIComponent(prod.name)}%20seharga%20${formatRupiah(prod.price)}`}
+                        href={`https://wa.me/${waNumber}?text=Halo%2C%20saya%20ingin%20membeli%20produk%20${encodeURIComponent(prod.name)}%20seharga%20${formatRupiah(prod.price)}`}
                         target="_blank" rel="noopener noreferrer"
                         className="flex items-center gap-2 px-4 py-2.5 bg-violet-500/10 hover:bg-violet-500/20 border border-violet-500/20 hover:border-violet-500/40 text-violet-300 hover:text-violet-200 rounded-xl text-sm font-semibold transition-all"
                       >
@@ -398,7 +406,7 @@ export function Home() {
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
               <a
-                href={`https://wa.me/${WHATSAPP_NUMBER}`}
+                href={`https://wa.me/${waNumber}`}
                 target="_blank" rel="noopener noreferrer"
                 className="inline-flex items-center gap-3 px-8 py-4 bg-emerald-500 hover:bg-emerald-500/90 text-white font-bold rounded-xl transition-all shadow-lg shadow-emerald-500/25 hover:shadow-emerald-500/40 hover:-translate-y-0.5"
               >
